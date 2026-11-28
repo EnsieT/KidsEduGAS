@@ -1,8 +1,23 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Language } from './types';
-import { playAudio, toggleMute, isMuted as initialMuteState } from './lib/audio';
-import { Star, X, ShoppingBag, Volume2, VolumeX, Home, Check } from 'lucide-react';
+import { playAudio, playSfx, toggleMute, isMuted as initialMuteState } from './lib/audio';
+import {
+  loadProfile,
+  saveProfile,
+  loadActivityStats,
+  saveActivityStats,
+  loadStreak,
+  touchStreak,
+  clearAllProgress,
+  getTodayKey,
+  type ExplorerProfile,
+  type ActivityStat,
+  type StreakData,
+} from './lib/progress';
+import { Star, X, ShoppingBag, Volume2, VolumeX, Home, Check, BarChart3, Flame } from 'lucide-react';
+import { ProfileModal } from './components/ProfileModal';
+import { ParentCornerModal } from './components/ParentCornerModal';
 
 import Counting from './activities/Counting';
 import Shapes from './activities/Shapes';
@@ -27,6 +42,10 @@ import HideAndSeek from './activities/HideAndSeek';
 import BuildAMonster from './activities/BuildAMonster';
 import SpotTheDifference from './activities/SpotTheDifference';
 import FreeDraw from './activities/FreeDraw';
+import CodeRobot from './activities/CodeRobot';
+import ToyShop from './activities/ToyShop';
+import SeasonsCalendar from './activities/SeasonsCalendar';
+import FiveSenses from './activities/FiveSenses';
 
 const CATEGORIES = [
   { id: 'all', en: 'All', hi: 'सभी', gu: 'બધા', activeClass: 'bg-indigo-600 text-white border-indigo-700' },
@@ -39,7 +58,8 @@ const CATEGORIES = [
 
 const ACTIVITIES = [
   // Math & Time
-  { id: 'clock', category: 'math', emoji: '🕒', accent: 'bg-blue-500', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Clock Explorer', hi: 'घड़ी सीखें', gu: 'ઘડિયાળ શીખો', subEn: 'New · Read & set o’clock and half-past times', component: ClockTime },
+  { id: 'toyshop', category: 'math', emoji: '🪙', accent: 'bg-amber-500', cardTint: 'bg-amber-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Toy Shop Math', hi: 'खिलौने की दुकान', gu: 'રમકડાની દુકાન', subEn: 'New · Pay with coins & make change in ₹ or $', component: ToyShop },
+  { id: 'clock', category: 'math', emoji: '🕒', accent: 'bg-blue-500', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Clock Explorer', hi: 'घड़ी सीखें', gu: 'ઘડિયાળ શીખો', subEn: 'Read & set o’clock and half-past times', component: ClockTime },
   { id: 'math', category: 'math', emoji: '➕', accent: 'bg-indigo-500', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Math Lab', hi: 'गणित लैब', gu: 'ગણિત લેબ', subEn: 'Add, subtract & missing numbers to 20', component: MathActivity },
   { id: 'counting', category: 'math', emoji: '🔟', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Numbers & Tens', hi: 'संख्या और दहाई', gu: 'સંખ્યા અને દશક', subEn: 'Ten-frames 11–20 & skip counting', component: Counting },
   { id: 'patterns', category: 'math', emoji: '🔁', accent: 'bg-teal-500', cardTint: 'bg-teal-50/95 border-teal-200 hover:border-teal-400 hover:bg-teal-100/80', en: 'Pattern Lab', hi: 'पैटर्न लैब', gu: 'પેટર્ન લેબ', subEn: 'ABC, AAB & growing number sequences', component: Patterns },
@@ -52,11 +72,14 @@ const ACTIVITIES = [
   { id: 'silly', category: 'reading', emoji: '📝', accent: 'bg-orange-500', cardTint: 'bg-orange-50/95 border-orange-200 hover:border-orange-400 hover:bg-orange-100/80', en: 'Sentence Studio', hi: 'वाक्य स्टूडियो', gu: 'વાક્ય સ્ટુડિયો', subEn: 'Unscramble sentences & 4-part stories', component: SillySentences },
 
   // Science & Discovery
+  { id: 'seasons', category: 'discovery', emoji: '🌦️', accent: 'bg-sky-500', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Seasons & Calendar', hi: 'मौसम और कैलेंडर', gu: 'ઋતુઓ અને કેલેન્ડર', subEn: 'New · Weather dressing, days of week & months', component: SeasonsCalendar },
+  { id: 'senses', category: 'discovery', emoji: '🥗', accent: 'bg-lime-600', cardTint: 'bg-lime-50/95 border-lime-300 hover:border-lime-400 hover:bg-lime-100/80', en: 'Senses & Nutrition', hi: 'पाँच इंद्रियाँ और पोषण', gu: 'પાંચ ઇન્દ્રિયો અને પોષણ', subEn: 'New · 5 senses quiz & healthy meal builder', component: FiveSenses },
   { id: 'animals', category: 'discovery', emoji: '🦒', accent: 'bg-amber-600', cardTint: 'bg-yellow-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Animal Science', hi: 'जीव विज्ञान', gu: 'પ્રાણી વિજ્ઞાન', subEn: 'Habitats, baby animals & fun facts', component: Animals },
   { id: 'shapes', category: 'discovery', emoji: '⬡', accent: 'bg-emerald-500', cardTint: 'bg-emerald-50/95 border-emerald-200 hover:border-emerald-400 hover:bg-emerald-100/80', en: 'Shapes & 3D', hi: 'आकार और 3D', gu: 'આકાર અને 3D', subEn: 'Polygons up to octagon & 3D solids', component: Shapes },
   { id: 'colors', category: 'discovery', emoji: '🧪', accent: 'bg-red-500', cardTint: 'bg-red-50/95 border-red-200 hover:border-red-400 hover:bg-red-100/80', en: 'Color Lab', hi: 'रंग प्रयोगशाला', gu: 'રંગ પ્રયોગશાળા', subEn: 'Mix primary colors & read color words', component: Colors },
 
   // Logic & Puzzles
+  { id: 'coderobot', category: 'logic', emoji: '🤖', accent: 'bg-indigo-600', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Code the Robot', hi: 'रोबोट कोडिंग', gu: 'રોબોટ કોડિંગ', subEn: 'New · Sequence arrow blocks & debug 5 paths', component: CodeRobot },
   { id: 'maze', category: 'logic', emoji: '🗺️', accent: 'bg-emerald-600', cardTint: 'bg-lime-50/95 border-lime-300 hover:border-emerald-400 hover:bg-lime-100/80', en: 'Maze Quest 8×8', hi: 'भूलभुलैया 8×8', gu: 'ભૂલભુલામણી 8×8', subEn: '8×8 mazes with stars, keys & gates', component: Maze },
   { id: 'spotdiff', category: 'logic', emoji: '👀', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Spot Difference', hi: 'अंतर पहचानें', gu: 'તફાવત શોધો', subEn: '10 detailed visual puzzle scenes', component: SpotTheDifference },
   { id: 'hideandseek', category: 'logic', emoji: '🔎', accent: 'bg-green-600', cardTint: 'bg-green-50/95 border-green-200 hover:border-green-400 hover:bg-green-100/80', en: 'Hide & Seek', hi: 'लुका-छिपी', gu: 'સંતાકૂકડી', subEn: 'Spot hidden targets in 6 themed grids', component: HideAndSeek },
@@ -69,7 +92,7 @@ const ACTIVITIES = [
   { id: 'freedraw', category: 'creative', emoji: '🖌️', accent: 'bg-pink-500', cardTint: 'bg-pink-50/95 border-pink-200 hover:border-pink-400 hover:bg-pink-100/80', en: 'Art Studio', hi: 'आर्ट स्टूडियो', gu: 'આર્ટ સ્ટુડિયો', subEn: 'Brush, stamps, undo & scene papers', component: FreeDraw },
   { id: 'colornum', category: 'creative', emoji: '🖍️', accent: 'bg-blue-600', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Color by Math', hi: 'गणित से रंग भरें', gu: 'ગણિત દ્વારા રંગ', subEn: 'Solve quick math clues to paint', component: ColorByNumber },
   { id: 'monster', category: 'creative', emoji: '👾', accent: 'bg-purple-600', cardTint: 'bg-purple-50/95 border-purple-200 hover:border-purple-400 hover:bg-purple-100/80', en: 'Monster Lab', hi: 'मॉन्स्टर लैब', gu: 'મોન્સ્ટર લેબ', subEn: 'Design, name & give superpowers', component: BuildAMonster },
-  { id: 'music', category: 'creative', emoji: '🎹', accent: 'bg-violet-600', cardTint: 'bg-violet-50/95 border-violet-200 hover:border-violet-400 hover:bg-violet-100/80', en: 'Melody Studio', hi: 'संगीत स्टूडियो', gu: 'સંગીત સ્ટુડિયો', subEn: 'Play guided songs or compose free', component: MusicMaker },
+  { id: 'music', category: 'creative', emoji: '🎹', accent: 'bg-violet-600', cardTint: 'bg-violet-50/95 border-violet-200 hover:border-violet-400 hover:bg-violet-100/80', en: 'Melody Studio', hi: 'संगीत स्टूडियो', gu: 'સંગीत સ્ટુડિયો', subEn: 'Play guided songs or compose free', component: MusicMaker },
 ];
 
 const BOARD_SCENES = [
@@ -131,6 +154,11 @@ export default function App() {
   });
   const [activeCategory, setActiveCategory] = useState('all');
   const [boardScene, setBoardScene] = useState('park');
+  const [profile, setProfile] = useState<ExplorerProfile>(loadProfile);
+  const [activityStats, setActivityStats] = useState<Record<string, ActivityStat>>(loadActivityStats);
+  const [streak, setStreak] = useState<StreakData>(loadStreak);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showParent, setShowParent] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('edufun_score', score.toString());
@@ -147,6 +175,7 @@ export default function App() {
   const buySticker = (sticker: (typeof STICKERS)[0]) => {
     if (unlockedStickers.includes(sticker.id)) return;
     if (score >= sticker.price) {
+      playSfx('coin');
       setScore((prev) => prev - sticker.price);
       setUnlockedStickers((prev) => [...prev, sticker.id]);
       playAudio('Awesome! New sticker unlocked!', language);
@@ -154,6 +183,7 @@ export default function App() {
         confetti.default({ particleCount: 90, spread: 60, origin: { y: 0.5 } });
       });
     } else {
+      playSfx('wrong');
       playAudio('Earn a few more stars to unlock this sticker!', language);
     }
   };
@@ -174,16 +204,65 @@ export default function App() {
 
   const handleScore = (points: number) => {
     setScore((prev) => prev + points);
+    if (currentActivity) {
+      setActivityStats((prev) => {
+        const existing = prev[currentActivity] || { completions: 0, starsEarned: 0, lastPlayed: getTodayKey() };
+        const updated = {
+          ...prev,
+          [currentActivity]: {
+            ...existing,
+            starsEarned: existing.starsEarned + points,
+            lastPlayed: getTodayKey(),
+          },
+        };
+        saveActivityStats(updated);
+        return updated;
+      });
+    }
   };
 
   const handleActivitySelect = (id: string, name: string) => {
+    playSfx('pop');
     playAudio(`Let's play ${name}`, language);
     setCurrentActivity(id);
     setShowCompletion(false);
   };
 
+  const handleSaveProfile = (next: ExplorerProfile) => {
+    setProfile(next);
+    saveProfile(next);
+  };
+
+  const handleResetProgress = () => {
+    clearAllProgress();
+    setScore(0);
+    setActivityStats({});
+    setStreak({ count: 0, lastDate: '' });
+    setUnlockedStickers([]);
+    setPlacedStickers([]);
+    setCompletedChallenges([]);
+    playSfx('pop');
+  };
+
   const handleComplete = () => {
     let bonus = false;
+    if (currentActivity) {
+      setActivityStats((prev) => {
+        const existing = prev[currentActivity] || { completions: 0, starsEarned: 0, lastPlayed: getTodayKey() };
+        const updated = {
+          ...prev,
+          [currentActivity]: {
+            ...existing,
+            completions: existing.completions + 1,
+            lastPlayed: getTodayKey(),
+          },
+        };
+        saveActivityStats(updated);
+        return updated;
+      });
+      setStreak((prev) => touchStreak(prev));
+    }
+
     if (currentActivity && dailyChallenges.includes(currentActivity) && !completedChallenges.includes(currentActivity)) {
       const newCompleted = [...completedChallenges, currentActivity];
       setCompletedChallenges(newCompleted);
@@ -194,6 +273,7 @@ export default function App() {
       }
     }
 
+    playSfx('win');
     import('canvas-confetti').then((confetti) => {
       confetti.default({
         particleCount: bonus ? 320 : 180,
@@ -230,7 +310,40 @@ export default function App() {
             </span>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              onClick={() => {
+                playSfx('pop');
+                setShowProfile(true);
+              }}
+              className="h-10 px-2.5 sm:px-3 bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl text-slate-800 font-bold text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              aria-label="Open explorer profile"
+            >
+              <span className="text-lg leading-none">{profile.avatar}</span>
+              <span className="hidden md:inline max-w-[96px] truncate">{profile.name}</span>
+              {streak.count > 0 && (
+                <>
+                  <span className="text-slate-300 hidden md:inline" aria-hidden="true">·</span>
+                  <span className="flex items-center gap-0.5 text-orange-600 font-mono-num text-xs font-extrabold">
+                    <Flame size={14} className="fill-orange-500 text-orange-500" />
+                    {streak.count}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                playSfx('pop');
+                setShowParent(true);
+              }}
+              className="w-10 h-10 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-colors flex items-center justify-center cursor-pointer"
+              aria-label="Parent Progress Corner"
+              title="Parent Progress Corner"
+            >
+              <BarChart3 size={18} />
+            </button>
+
             <button
               onClick={() => setMuted(toggleMute())}
               className="w-10 h-10 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-100 transition-colors flex items-center justify-center cursor-pointer"
@@ -240,8 +353,11 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setShowRewards(true)}
-              className="h-10 px-3.5 bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl text-slate-800 font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+              onClick={() => {
+                playSfx('pop');
+                setShowRewards(true);
+              }}
+              className="h-10 px-3 sm:px-3.5 bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl text-slate-800 font-bold text-sm flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <ShoppingBag size={16} className="text-indigo-600" />
               <span className="hidden sm:inline">
@@ -272,13 +388,21 @@ export default function App() {
                       <span>{language === 'en-IN' ? 'Ages 5–6 Explorer Edition' : language === 'hi-IN' ? '5–6 वर्ष के बच्चों के लिए' : '5–6 વર્ષના બાળકો માટે'}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono-num">{ACTIVITIES.length} {language === 'en-IN' ? 'Activities' : language === 'hi-IN' ? 'गतिविधियाँ' : 'પ્રવૃત્તિઓ'}</span>
+                      {streak.count > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono-num text-orange-600 font-bold">
+                            🔥 {streak.count} {language === 'en-IN' ? 'day streak' : language === 'hi-IN' ? 'दिन की स्ट्रीक' : 'દિવસની સ્ટ્રીક'}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
                       {language === 'en-IN'
-                        ? 'What shall we master today?'
+                        ? `Hi ${profile.name}! What shall we master today?`
                         : language === 'hi-IN'
-                          ? 'आज क्या सीखना चाहते हैं?'
-                          : 'આજે શું શીખવું છે?'}
+                          ? `नमस्ते ${profile.name}! आज क्या सीखें?`
+                          : `નમસ્તે ${profile.name}! આજે શું શીખીએ?`}
                     </h1>
                   </div>
 
@@ -362,6 +486,7 @@ export default function App() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {filteredActivities.map((activity) => {
                     const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
+                    const stat = activityStats[activity.id];
                     return (
                       <motion.button
                         key={activity.id}
@@ -373,10 +498,17 @@ export default function App() {
                         <div className={`w-14 h-14 ${activity.accent} rounded-2xl flex items-center justify-center text-3xl text-white shadow-sm shrink-0 group-hover:scale-105 transition-transform`}>
                           {activity.emoji}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-extrabold text-lg text-slate-900 leading-snug truncate">
-                            {title}
-                          </h3>
+                        <div className="min-w-0 flex-1 w-full">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-extrabold text-lg text-slate-900 leading-snug truncate">
+                              {title}
+                            </h3>
+                            {stat && stat.completions > 0 && (
+                              <span className="text-xs font-extrabold text-amber-700 font-mono-num shrink-0">
+                                ★ ×{stat.completions}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1 line-clamp-2 leading-relaxed">
                             {activity.subEn}
                           </p>
@@ -612,6 +744,37 @@ export default function App() {
                 )}
               </motion.div>
             </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Explorer Profile Modal */}
+        <AnimatePresence>
+          {showProfile && (
+            <ProfileModal
+              language={language}
+              profile={profile}
+              score={score}
+              streak={streak}
+              stats={activityStats}
+              unlockedStickerCount={unlockedStickers.length}
+              onSave={handleSaveProfile}
+              onClose={() => setShowProfile(false)}
+            />
+          )}
+        </AnimatePresence>
+
+        {/* Parent Progress Corner Modal */}
+        <AnimatePresence>
+          {showParent && (
+            <ParentCornerModal
+              language={language}
+              activities={ACTIVITIES}
+              stats={activityStats}
+              score={score}
+              streak={streak}
+              onResetProgress={handleResetProgress}
+              onClose={() => setShowParent(false)}
+            />
           )}
         </AnimatePresence>
       </div>
