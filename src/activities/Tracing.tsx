@@ -1,106 +1,187 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback, type PointerEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { ActivityProps } from '../types';
 import { ActivityHeader } from '../components/ActivityHeader';
-import { playAudio } from '../lib/audio';
+import { playAudio, playFeedback } from '../lib/audio';
 import { Eraser, CheckCircle2, XCircle } from 'lucide-react';
 
 const TRANSLATIONS = {
-  'en-IN': { title: 'Tracing', instructionLetter: 'Trace the letter!', instructionNumber: 'Trace the number!', clear: 'Clear', check: 'Check', success: 'Great job!', fail: 'Try again!' },
-  'hi-IN': { title: 'लिखना', instructionLetter: 'अक्षर पर लिखें!', instructionNumber: 'संख्या पर लिखें!', clear: 'साफ़ करें', check: 'जाँचें', success: 'बहुत बढ़िया!', fail: 'फिर से प्रयास करें!' },
-  'gu-IN': { title: 'લખવું', instructionLetter: 'અક્ષર પર લખો!', instructionNumber: 'સંખ્યા પર લખો!', clear: 'સાફ કરો', check: 'ચકાસો', success: 'ખૂબ સરસ!', fail: 'ફરી પ્રયાસ કરો!' },
+  'en-IN': {
+    title: 'Handwriting Studio',
+    instruction: 'Trace carefully between the primary notebook lines!',
+    clear: 'Clear',
+    check: 'Check',
+    success: 'Neat writing!',
+    fail: 'Stay closer to the guide lines!',
+    modes: {
+      words: '3-Letter Words',
+      lower: 'Lowercase a–z',
+      numbers: 'Numbers 10–20',
+      upper: 'Uppercase A–Z',
+    },
+  },
+  'hi-IN': {
+    title: 'लेखन अभ्यास',
+    instruction: 'नोटबुक की रेखाओं के भीतर ध्यान से लिखें!',
+    clear: 'साफ़ करें',
+    check: 'जाँचें',
+    success: 'सुंदर लिखावट!',
+    fail: 'रेखा के ऊपर लिखने की कोशिश करें!',
+    modes: {
+      words: 'छोटे शब्द',
+      lower: 'छोटे अक्षर a–z',
+      numbers: 'संख्या 10–20',
+      upper: 'बड़े अक्षर A–Z',
+    },
+  },
+  'gu-IN': {
+    title: 'લેખન અભ્યાસ',
+    instruction: 'નોટબુકની લીટીઓ વચ્ચે ધ્યાનથી લખો!',
+    clear: 'સાફ કરો',
+    check: 'ચકાસો',
+    success: 'સરસ અક્ષર!',
+    fail: 'માર્ગદર્શિકા પર ફરીથી લખો!',
+    modes: {
+      words: 'નાના શબ્દો',
+      lower: 'નાના અક્ષર a–z',
+      numbers: 'સંખ્યા 10–20',
+      upper: 'મોટા અક્ષર A–Z',
+    },
+  },
 };
 
-const ALL_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '1', '2', '3', '4', '5', '6', '7', '8'];
+type TraceMode = 'words' | 'lower' | 'numbers' | 'upper';
+
+const POOLS: Record<TraceMode, string[]> = {
+  words: ['cat', 'sun', 'dog', 'big', 'red', 'hat', 'run', 'bus', 'pig', 'cup'],
+  lower: ['a', 'b', 'd', 'e', 'g', 'h', 'k', 'm', 'n', 'p', 'q', 'r', 's', 't', 'y'],
+  numbers: ['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'],
+  upper: ['A', 'B', 'E', 'F', 'G', 'H', 'K', 'M', 'Q', 'R', 'S', 'W', 'Z'],
+};
+
+const CANVAS_W = 520;
+const CANVAS_H = 300;
+const TOTAL_ITEMS = 5;
 
 export default function Tracing({ language, onComplete, onBack, onScore }: ActivityProps) {
-  const [items, setItems] = useState<string[]>([]);
+  const [mode, setMode] = useState<TraceMode>('words');
+  const [items, setItems] = useState<string[]>(() => [...POOLS.words].sort(() => 0.5 - Math.random()).slice(0, TOTAL_ITEMS));
   const [currentIndex, setCurrentIndex] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [feedback, setFeedback] = useState<'success' | 'fail' | null>(null);
   const t = TRANSLATIONS[language];
 
-  useEffect(() => {
-    setItems([...ALL_ITEMS].sort(() => 0.5 - Math.random()).slice(0, 5));
-  }, []);
+  const currentItem = items[currentIndex] || '';
 
-  const currentItem = items[currentIndex];
-  const isNumber = currentItem && !isNaN(Number(currentItem));
-  const instruction = isNumber ? t.instructionNumber : t.instructionLetter;
+  const getFontSpec = (text: string) => {
+    const size = text.length >= 3 ? 150 : text.length === 2 ? 185 : 210;
+    return `700 ${size}px "Plus Jakarta Sans", sans-serif`;
+  };
+
+  const drawTemplate = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !currentItem) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Primary handwriting lines (top sky line, dashed fence midline, red ground baseline)
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#93c5fd'; // top line
+    ctx.beginPath();
+    ctx.moveTo(24, 68);
+    ctx.lineTo(CANVAS_W - 24, 68);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#cbd5e1'; // dashed midline
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(24, 150);
+    ctx.lineTo(CANVAS_W - 24, 150);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#fda4af'; // baseline
+    ctx.beginPath();
+    ctx.moveTo(24, 224);
+    ctx.lineTo(CANVAS_W - 24, 224);
+    ctx.stroke();
+    ctx.restore();
+
+    // Guide text
+    ctx.save();
+    ctx.font = getFontSpec(currentItem);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(currentItem, CANVAS_W / 2, 222);
+    ctx.restore();
+
+    // User pen style
+    ctx.strokeStyle = '#4f46e5'; // indigo-600
+    ctx.lineWidth = currentItem.length >= 3 ? 16 : 22;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  }, [currentItem]);
 
   useEffect(() => {
     if (currentItem) {
-      playAudio(instruction, language);
       drawTemplate();
+      playAudio(`${t.instruction} ${currentItem}`, language);
     }
-  }, [currentIndex, language, instruction, currentItem]);
+  }, [currentItem, drawTemplate, language, t.instruction]);
 
-  const drawTemplate = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    
-    canvas.width = 400;
-    canvas.height = 400;
-    
-    // Clear canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    // Draw dotted text
-    ctx.font = 'bold 250px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#e2e8f0'; // slate-200
-    ctx.fillText(currentItem, canvas.width / 2, canvas.height / 2 + 20);
-    
-    // Set up brush for user
-    ctx.strokeStyle = '#ec4899'; // pink-500
-    ctx.lineWidth = 24;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+  const handleModeChange = (nextMode: TraceMode) => {
+    setMode(nextMode);
+    setItems([...POOLS[nextMode]].sort(() => 0.5 - Math.random()).slice(0, TOTAL_ITEMS));
+    setCurrentIndex(0);
+    setFeedback(null);
   };
 
-  const startDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const getCoords = (e: PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (canvas.width / rect.width),
+      y: (e.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  };
+
+  const startDrawing = (e: PointerEvent<HTMLCanvasElement>) => {
     if (feedback) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-
+    const { x, y } = getCoords(e);
     ctx.beginPath();
     ctx.moveTo(x, y);
     setIsDrawing(true);
   };
 
-  const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const draw = (e: PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing || feedback) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-
+    const { x, y } = getCoords(e);
     ctx.lineTo(x, y);
     ctx.stroke();
   };
 
-  const stopDrawing = () => {
-    setIsDrawing(false);
-  };
+  const stopDrawing = () => setIsDrawing(false);
 
   const handleCheck = () => {
     const canvas = canvasRef.current;
@@ -108,78 +189,74 @@ export default function Tracing({ language, onComplete, onBack, onScore }: Activ
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Create an offscreen canvas to generate a "mask" of the acceptable tracing area
     const maskCanvas = document.createElement('canvas');
-    maskCanvas.width = 400;
-    maskCanvas.height = 400;
+    maskCanvas.width = CANVAS_W;
+    maskCanvas.height = CANVAS_H;
     const maskCtx = maskCanvas.getContext('2d');
     if (!maskCtx) return;
 
-    maskCtx.font = 'bold 250px Inter, sans-serif';
+    maskCtx.font = getFontSpec(currentItem);
     maskCtx.textAlign = 'center';
-    maskCtx.textBaseline = 'middle';
-    maskCtx.lineWidth = 60; // Generous tolerance for kids
+    maskCtx.textBaseline = 'alphabetic';
+    maskCtx.lineWidth = 44;
     maskCtx.lineJoin = 'round';
     maskCtx.lineCap = 'round';
-    maskCtx.strokeText(currentItem, 200, 220);
-    maskCtx.fillText(currentItem, 200, 220);
+    maskCtx.strokeText(currentItem, CANVAS_W / 2, 222);
+    maskCtx.fillText(currentItem, CANVAS_W / 2, 222);
 
-    const maskData = maskCtx.getImageData(0, 0, 400, 400).data;
-    const visibleData = ctx.getImageData(0, 0, 400, 400).data;
+    const maskData = maskCtx.getImageData(0, 0, CANVAS_W, CANVAS_H).data;
+    const visibleData = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H).data;
 
     let totalDrawn = 0;
     let correctDrawn = 0;
     let totalTarget = 0;
 
-    // Analyze pixels
     for (let i = 0; i < maskData.length; i += 4) {
-      const isTarget = maskData[i + 3] > 0; // Alpha channel of mask
-      const g = visibleData[i + 1]; // Green channel of visible canvas
-      const a = visibleData[i + 3]; // Alpha channel of visible canvas
-      
-      // The brush is pink (#ec4899), which has a low green value compared to the white background or slate template
-      const isPink = a > 0 && g < 150;
+      const isTarget = maskData[i + 3] > 0;
+      const r = visibleData[i];
+      const g = visibleData[i + 1];
+      const b = visibleData[i + 2];
+      // Detect indigo ink (#4f46e5 -> r~79, g~70, b~229) distinctly from guide lines/slate
+      const isInk = b > 180 && r < 130 && g < 130;
 
       if (isTarget) totalTarget++;
-      if (isPink) {
+      if (isInk) {
         totalDrawn++;
         if (isTarget) correctDrawn++;
       }
     }
 
-    // If they barely drew anything
-    if (totalDrawn < 200) {
+    if (totalDrawn < 250) {
       setFeedback('fail');
-      playAudio(t.fail, language);
-      setTimeout(() => setFeedback(null), 1500);
+      playFeedback(false, language);
+      setTimeout(() => setFeedback(null), 1300);
       return;
     }
 
-    const accuracy = correctDrawn / totalDrawn; // How much of their ink is inside the lines
-    const coverage = correctDrawn / totalTarget; // How much of the letter they covered
+    const accuracy = correctDrawn / totalDrawn;
+    const coverage = correctDrawn / Math.max(1, totalTarget);
 
-    // Require 65% accuracy (staying in lines) and 15% coverage (drawing enough of the letter)
-    if (accuracy > 0.65 && coverage > 0.15) {
+    if (accuracy > 0.62 && coverage > 0.14) {
       setFeedback('success');
-      playAudio(t.success, language);
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      if (onScore) onScore(10);
-      
+      playFeedback(true, language);
+      confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+      if (onScore) onScore(15);
+
       setTimeout(() => {
         setFeedback(null);
         if (currentIndex + 1 >= items.length) {
           onComplete();
         } else {
-          setCurrentIndex(i => i + 1);
+          setCurrentIndex((i) => i + 1);
         }
-      }, 2000);
+      }, 1500);
     } else {
       setFeedback('fail');
-      playAudio(t.fail, language);
+      playFeedback(false, language);
       setTimeout(() => {
         setFeedback(null);
-        drawTemplate(); // Reset the canvas for them to try again
-      }, 1500);
+        drawTemplate();
+      }, 1400);
     }
   };
 
@@ -187,57 +264,78 @@ export default function Tracing({ language, onComplete, onBack, onScore }: Activ
 
   return (
     <div className="flex flex-col h-full">
-      <ActivityHeader title={t.title} instruction={instruction} language={language} onBack={onBack} />
-      
-      <div className="flex-1 flex flex-col items-center justify-center gap-6 mt-4 bg-pink-50 rounded-3xl border-4 border-pink-200 p-4">
-        
-        <div className="relative bg-white rounded-3xl shadow-inner border-4 border-pink-100 overflow-hidden touch-none">
+      <ActivityHeader
+        title={t.title}
+        instruction={t.instruction}
+        language={language}
+        onBack={onBack}
+        progress={{ current: currentIndex + 1, total: items.length }}
+      />
+
+      <div className="flex justify-center mb-4 overflow-x-auto hide-scrollbar">
+        <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-1">
+          {(['words', 'lower', 'numbers', 'upper'] as TraceMode[]).map((m) => (
+            <button
+              key={m}
+              onClick={() => handleModeChange(m)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                mode === m ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {t.modes[m]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center gap-6">
+        <div className="relative bg-white rounded-3xl shadow-sm border-2 border-slate-200 overflow-hidden touch-none w-full max-w-[520px]">
           <canvas
             ref={canvasRef}
-            width={400}
-            height={400}
+            width={CANVAS_W}
+            height={CANVAS_H}
             onPointerDown={startDrawing}
             onPointerMove={draw}
             onPointerUp={stopDrawing}
-            onPointerOut={stopDrawing}
-            className="cursor-crosshair w-full max-w-[400px] aspect-square"
+            onPointerCancel={stopDrawing}
+            className="cursor-crosshair w-full h-auto block"
           />
-          
+
           <AnimatePresence>
             {feedback && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.5 }}
+                initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.5 }}
-                className={`absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm ${feedback === 'success' ? 'text-green-500' : 'text-rose-500'}`}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className={`absolute inset-0 flex flex-col items-center justify-center bg-white/85 backdrop-blur-xs ${
+                  feedback === 'success' ? 'text-emerald-600' : 'text-rose-600'
+                }`}
               >
-                {feedback === 'success' ? <CheckCircle2 className="w-32 h-32" /> : <XCircle className="w-32 h-32" />}
-                <span className="text-3xl font-bold mt-4">{feedback === 'success' ? t.success : t.fail}</span>
+                {feedback === 'success' ? <CheckCircle2 className="w-20 h-20" /> : <XCircle className="w-20 h-20" />}
+                <span className="text-2xl font-extrabold mt-3">
+                  {feedback === 'success' ? t.success : t.fail}
+                </span>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
         <div className="flex gap-4">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          <button
             onClick={drawTemplate}
-            className="px-6 py-3 bg-white text-pink-500 border-4 border-pink-200 rounded-full font-bold text-xl shadow-md flex items-center gap-2"
+            className="px-6 py-3 bg-white text-slate-700 border-2 border-slate-200 hover:bg-slate-50 rounded-xl font-bold text-base flex items-center gap-2 cursor-pointer"
           >
-            <Eraser className="w-6 h-6" />
+            <Eraser size={18} />
             {t.clear}
-          </motion.button>
+          </button>
 
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          <button
             onClick={handleCheck}
-            className="px-6 py-3 bg-gradient-to-r from-pink-400 to-rose-500 text-white rounded-full font-bold text-xl shadow-md flex items-center gap-2"
+            className="px-7 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-base shadow-sm flex items-center gap-2 cursor-pointer"
           >
-            <CheckCircle2 className="w-6 h-6" />
+            <CheckCircle2 size={18} />
             {t.check}
-          </motion.button>
+          </button>
         </div>
       </div>
     </div>

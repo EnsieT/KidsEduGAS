@@ -2,13 +2,14 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Language } from './types';
 import { playAudio, toggleMute, isMuted as initialMuteState } from './lib/audio';
-import { Star, X, ShoppingBag, Volume2, VolumeX, Home } from 'lucide-react';
+import { Star, X, ShoppingBag, Volume2, VolumeX, Home, Check } from 'lucide-react';
 
 import Counting from './activities/Counting';
 import Shapes from './activities/Shapes';
 import Animals from './activities/Animals';
 import Alphabet from './activities/Alphabet';
 import MathActivity from './activities/Math';
+import ClockTime from './activities/ClockTime';
 import Patterns from './activities/Patterns';
 import OddOneOut from './activities/OddOneOut';
 import Memory from './activities/Memory';
@@ -28,41 +29,54 @@ import SpotTheDifference from './activities/SpotTheDifference';
 import FreeDraw from './activities/FreeDraw';
 
 const CATEGORIES = [
-  { id: 'all', en: 'All', hi: 'सभी', gu: 'બધા', icon: '🌟' },
-  { id: 'basics', en: 'Basics', hi: 'बुनियादी', gu: 'મૂળભૂત', icon: '🍎' },
-  { id: 'math', en: 'Math', hi: 'गणित', gu: 'ગણિત', icon: '🔢' },
-  { id: 'reading', en: 'Reading', hi: 'पढ़ना', gu: 'વાંચન', icon: '📚' },
-  { id: 'logic', en: 'Logic', hi: 'तर्क', gu: 'તર્ક', icon: '🧩' },
-  { id: 'creative', en: 'Creative', hi: 'रचनात्मक', gu: 'સર્જનાત્મક', icon: '🎨' },
+  { id: 'all', en: 'All', hi: 'सभी', gu: 'બધા', activeClass: 'bg-indigo-600 text-white border-indigo-700' },
+  { id: 'math', en: 'Math & Time', hi: 'गणित और समय', gu: 'ગણિત અને સમય', activeClass: 'bg-blue-600 text-white border-blue-700' },
+  { id: 'reading', en: 'Reading & Writing', hi: 'पढ़ना-लिखना', gu: 'વાંચન-લેખન', activeClass: 'bg-fuchsia-600 text-white border-fuchsia-700' },
+  { id: 'discovery', en: 'Science & Discovery', hi: 'विज्ञान', gu: 'વિજ્ઞાન', activeClass: 'bg-emerald-600 text-white border-emerald-700' },
+  { id: 'logic', en: 'Logic & Puzzles', hi: 'तर्क पहेलियाँ', gu: 'તર્ક કોયડા', activeClass: 'bg-orange-500 text-white border-orange-600' },
+  { id: 'creative', en: 'Creative Studio', hi: 'रचनात्मक', gu: 'સર્જનાત્મક', activeClass: 'bg-violet-600 text-white border-violet-700' },
 ];
 
 const ACTIVITIES = [
-  { id: 'counting', category: 'basics', emoji: '1️⃣2️⃣3️⃣', color: 'bg-rose-400', en: 'Counting', hi: 'गिनती', gu: 'ગણતરી', component: Counting },
-  { id: 'colors', category: 'basics', emoji: '🎨', color: 'bg-red-400', en: 'Colors', hi: 'रंग', gu: 'રંગ', component: Colors },
-  { id: 'shapes', category: 'basics', emoji: '🔺', color: 'bg-emerald-400', en: 'Shapes', hi: 'आकार', gu: 'આકાર', component: Shapes },
-  { id: 'animals', category: 'basics', emoji: '🐶', color: 'bg-amber-400', en: 'Animals', hi: 'जानवर', gu: 'પ્રાણીઓ', component: Animals },
-  
-  { id: 'alphabet', category: 'reading', emoji: '🔤', color: 'bg-fuchsia-400', en: 'Alphabet', hi: 'वर्णमाला', gu: 'મૂળાક્ષરો', component: Alphabet },
-  { id: 'tracing', category: 'reading', emoji: '✍️', color: 'bg-pink-500', en: 'Tracing', hi: 'लिखना', gu: 'લખવું', component: Tracing },
-  { id: 'wordmatch', category: 'reading', emoji: '📖', color: 'bg-yellow-500', en: 'Word Match', hi: 'शब्द मिलान', gu: 'શબ્દ મેળવો', component: WordMatch },
-  { id: 'silly', category: 'reading', emoji: '🗣️', color: 'bg-orange-400', en: 'Silly Sentences', hi: 'मजेदार वाक्य', gu: 'રમુજી વાક્યો', component: SillySentences },
-  
-  { id: 'math', category: 'math', emoji: '➕', color: 'bg-indigo-400', en: 'Math', hi: 'गणित', gu: 'ગણિત', component: MathActivity },
-  { id: 'patterns', category: 'math', emoji: '🔁', color: 'bg-teal-400', en: 'Patterns', hi: 'पैटर्न', gu: 'પેટર્ન', component: Patterns },
-  { id: 'sizes', category: 'math', emoji: '📏', color: 'bg-indigo-500', en: 'Size Sorting', hi: 'आकार छाँटें', gu: 'કદ પ્રમાણે ગોઠવો', component: SizeSorting },
-  
-  { id: 'shadows', category: 'logic', emoji: '👤', color: 'bg-yellow-400', en: 'Shadow Match', hi: 'परछाई मिलाओ', gu: 'પડછાયો મેળવો', component: ShadowMatch },
-  { id: 'hideandseek', category: 'logic', emoji: '🔎', color: 'bg-green-400', en: 'Hide & Seek', hi: 'लुका-छिपी', gu: 'સંતાકૂકડી', component: HideAndSeek },
-  { id: 'spotdiff', category: 'logic', emoji: '👀', color: 'bg-rose-400', en: 'Spot Difference', hi: 'अंतर पहचानें', gu: 'તફાવત શોધો', component: SpotTheDifference },
-  { id: 'odd', category: 'logic', emoji: '❓', color: 'bg-orange-400', en: 'Odd One Out', hi: 'सबसे अलग', gu: 'સૌથી अलग', component: OddOneOut },
-  { id: 'memory', category: 'logic', emoji: '🃏', color: 'bg-cyan-400', en: 'Memory', hi: 'याददाश्त', gu: 'યાદશક્તિ', component: Memory },
-  { id: 'maze', category: 'logic', emoji: '🗺️', color: 'bg-lime-400', en: 'Maze', hi: 'भूलभुलैया', gu: 'ભૂલભુલામણી', component: Maze },
-  { id: 'jigsaw', category: 'logic', emoji: '🧩', color: 'bg-sky-400', en: 'Jigsaw', hi: 'जिगसॉ', gu: 'જીગ્સૉ', component: Jigsaw },
-  
-  { id: 'freedraw', category: 'creative', emoji: '🖌️', color: 'bg-pink-400', en: 'Free Draw', hi: 'चित्रकारी', gu: 'ચિત્રકામ', component: FreeDraw },
-  { id: 'colornum', category: 'creative', emoji: '🖍️', color: 'bg-blue-400', en: 'Color by Number', hi: 'नंबर से रंग', gu: 'નંબર દ્વારા રંગ', component: ColorByNumber },
-  { id: 'monster', category: 'creative', emoji: '👾', color: 'bg-purple-400', en: 'Build a Monster', hi: 'राक्षस बनाएँ', gu: 'મોન્સ્ટર બનાવો', component: BuildAMonster },
-  { id: 'music', category: 'creative', emoji: '🎵', color: 'bg-violet-400', en: 'Music', hi: 'संगीत', gu: 'સંગીત', component: MusicMaker },
+  // Math & Time
+  { id: 'clock', category: 'math', emoji: '🕒', accent: 'bg-blue-500', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Clock Explorer', hi: 'घड़ी सीखें', gu: 'ઘડિયાળ શીખો', subEn: 'New · Read & set o’clock and half-past times', component: ClockTime },
+  { id: 'math', category: 'math', emoji: '➕', accent: 'bg-indigo-500', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Math Lab', hi: 'गणित लैब', gu: 'ગણિત લેબ', subEn: 'Add, subtract & missing numbers to 20', component: MathActivity },
+  { id: 'counting', category: 'math', emoji: '🔟', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Numbers & Tens', hi: 'संख्या और दहाई', gu: 'સંખ્યા અને દશક', subEn: 'Ten-frames 11–20 & skip counting', component: Counting },
+  { id: 'patterns', category: 'math', emoji: '🔁', accent: 'bg-teal-500', cardTint: 'bg-teal-50/95 border-teal-200 hover:border-teal-400 hover:bg-teal-100/80', en: 'Pattern Lab', hi: 'पैटर्न लैब', gu: 'પેટર્ન લેબ', subEn: 'ABC, AAB & growing number sequences', component: Patterns },
+  { id: 'sizes', category: 'math', emoji: '📏', accent: 'bg-sky-500', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Order by Size', hi: 'आकार का क्रम', gu: 'કદ મુજબ ગોઠવો', subEn: 'Sort 4 objects smallest to biggest', component: SizeSorting },
+
+  // Reading & Writing
+  { id: 'alphabet', category: 'reading', emoji: '🔤', accent: 'bg-fuchsia-500', cardTint: 'bg-fuchsia-50/95 border-fuchsia-200 hover:border-fuchsia-400 hover:bg-fuchsia-100/80', en: 'Phonics & Letters', hi: 'ध्वनि और अक्षर', gu: 'અવાજ અને અક્ષરો', subEn: 'Beginning blends, ending sounds & A–Z', component: Alphabet },
+  { id: 'wordmatch', category: 'reading', emoji: '📖', accent: 'bg-amber-500', cardTint: 'bg-amber-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Word Builder', hi: 'शब्द निर्माण', gu: 'શબ્દ બનાવો', subEn: 'Spell 3–4 letter words & rhyming pairs', component: WordMatch },
+  { id: 'tracing', category: 'reading', emoji: '✍️', accent: 'bg-pink-500', cardTint: 'bg-pink-50/95 border-pink-200 hover:border-pink-400 hover:bg-pink-100/80', en: 'Handwriting Studio', hi: 'लेखन अभ्यास', gu: 'લેખન અભ્યાસ', subEn: 'Primary-line lowercase, words & 10–20', component: Tracing },
+  { id: 'silly', category: 'reading', emoji: '📝', accent: 'bg-orange-500', cardTint: 'bg-orange-50/95 border-orange-200 hover:border-orange-400 hover:bg-orange-100/80', en: 'Sentence Studio', hi: 'वाक्य स्टूडियो', gu: 'વાક્ય સ્ટુડિયો', subEn: 'Unscramble sentences & 4-part stories', component: SillySentences },
+
+  // Science & Discovery
+  { id: 'animals', category: 'discovery', emoji: '🦒', accent: 'bg-amber-600', cardTint: 'bg-yellow-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Animal Science', hi: 'जीव विज्ञान', gu: 'પ્રાણી વિજ્ઞાન', subEn: 'Habitats, baby animals & fun facts', component: Animals },
+  { id: 'shapes', category: 'discovery', emoji: '⬡', accent: 'bg-emerald-500', cardTint: 'bg-emerald-50/95 border-emerald-200 hover:border-emerald-400 hover:bg-emerald-100/80', en: 'Shapes & 3D', hi: 'आकार और 3D', gu: 'આકાર અને 3D', subEn: 'Polygons up to octagon & 3D solids', component: Shapes },
+  { id: 'colors', category: 'discovery', emoji: '🧪', accent: 'bg-red-500', cardTint: 'bg-red-50/95 border-red-200 hover:border-red-400 hover:bg-red-100/80', en: 'Color Lab', hi: 'रंग प्रयोगशाला', gu: 'રંગ પ્રયોગશાળા', subEn: 'Mix primary colors & read color words', component: Colors },
+
+  // Logic & Puzzles
+  { id: 'maze', category: 'logic', emoji: '🗺️', accent: 'bg-emerald-600', cardTint: 'bg-lime-50/95 border-lime-300 hover:border-emerald-400 hover:bg-lime-100/80', en: 'Maze Quest 8×8', hi: 'भूलभुलैया 8×8', gu: 'ભૂલભુલામણી 8×8', subEn: '8×8 mazes with stars, keys & gates', component: Maze },
+  { id: 'spotdiff', category: 'logic', emoji: '👀', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Spot Difference', hi: 'अंतर पहचानें', gu: 'તફાવત શોધો', subEn: '10 detailed visual puzzle scenes', component: SpotTheDifference },
+  { id: 'hideandseek', category: 'logic', emoji: '🔎', accent: 'bg-green-600', cardTint: 'bg-green-50/95 border-green-200 hover:border-green-400 hover:bg-green-100/80', en: 'Hide & Seek', hi: 'लुका-छिपी', gu: 'સંતાકૂકડી', subEn: 'Spot hidden targets in 6 themed grids', component: HideAndSeek },
+  { id: 'memory', category: 'logic', emoji: '🃏', accent: 'bg-cyan-600', cardTint: 'bg-cyan-50/95 border-cyan-200 hover:border-cyan-400 hover:bg-cyan-100/80', en: 'Memory Match', hi: 'याददाश्त का खेल', gu: 'યાદશક્તિની રમત', subEn: 'Word+picture pairs & 16-card master', component: Memory },
+  { id: 'jigsaw', category: 'logic', emoji: '🧩', accent: 'bg-sky-600', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Jigsaw Puzzle', hi: 'जिगसॉ पहेली', gu: 'જીગ્સૉ કોયડો', subEn: '3×3 standard & 4×4 challenge grids', component: Jigsaw },
+  { id: 'odd', category: 'logic', emoji: '🕵️', accent: 'bg-orange-500', cardTint: 'bg-orange-50/95 border-orange-200 hover:border-orange-400 hover:bg-orange-100/80', en: 'Odd One Out', hi: 'सबसे अलग खोजें', gu: 'સૌથી અલગ શોધો', subEn: 'Category logic with why-explanations', component: OddOneOut },
+  { id: 'shadows', category: 'logic', emoji: '👤', accent: 'bg-indigo-600', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Shadow Detective', hi: 'परछाई जासूस', gu: 'પડછાયા જાસૂસ', subEn: 'Similar & rotated silhouette puzzles', component: ShadowMatch },
+
+  // Creative Studio
+  { id: 'freedraw', category: 'creative', emoji: '🖌️', accent: 'bg-pink-500', cardTint: 'bg-pink-50/95 border-pink-200 hover:border-pink-400 hover:bg-pink-100/80', en: 'Art Studio', hi: 'आर्ट स्टूडियो', gu: 'આર્ટ સ્ટુડિયો', subEn: 'Brush, stamps, undo & scene papers', component: FreeDraw },
+  { id: 'colornum', category: 'creative', emoji: '🖍️', accent: 'bg-blue-600', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Color by Math', hi: 'गणित से रंग भरें', gu: 'ગણિત દ્વારા રંગ', subEn: 'Solve quick math clues to paint', component: ColorByNumber },
+  { id: 'monster', category: 'creative', emoji: '👾', accent: 'bg-purple-600', cardTint: 'bg-purple-50/95 border-purple-200 hover:border-purple-400 hover:bg-purple-100/80', en: 'Monster Lab', hi: 'मॉन्स्टर लैब', gu: 'મોન્સ્ટર લેબ', subEn: 'Design, name & give superpowers', component: BuildAMonster },
+  { id: 'music', category: 'creative', emoji: '🎹', accent: 'bg-violet-600', cardTint: 'bg-violet-50/95 border-violet-200 hover:border-violet-400 hover:bg-violet-100/80', en: 'Melody Studio', hi: 'संगीत स्टूडियो', gu: 'સંગીત સ્ટુડિયો', subEn: 'Play guided songs or compose free', component: MusicMaker },
+];
+
+const BOARD_SCENES = [
+  { id: 'park', label: 'Sunny Park', style: 'bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-300 border-sky-300' },
+  { id: 'rainbow', label: 'Rainbow', style: 'bg-gradient-to-br from-rose-200 via-amber-100 to-sky-200 border-pink-300' },
+  { id: 'ocean', label: 'Ocean Reef', style: 'bg-gradient-to-b from-cyan-300 via-sky-400 to-amber-200 border-cyan-400' },
+  { id: 'space', label: 'Outer Space', style: 'bg-gradient-to-b from-indigo-950 via-purple-900 to-slate-900 border-indigo-700' },
 ];
 
 const STICKERS = [
@@ -75,15 +89,15 @@ const STICKERS = [
   { id: 's7', emoji: '🎈', price: 15 },
   { id: 's8', emoji: '💎', price: 200 },
   { id: 's9', emoji: '🐶', price: 25 },
-  { id: 's10', emoji: '🧚‍♀️', price: 75 },
+  { id: 's10', emoji: '🪐', price: 75 },
   { id: 's11', emoji: '🏎️', price: 60 },
   { id: 's12', emoji: '🍕', price: 15 },
-  { id: 's13', emoji: '🦸‍♂️', price: 80 },
+  { id: 's13', emoji: '🤖', price: 80 },
   { id: 's14', emoji: '🦋', price: 35 },
   { id: 's15', emoji: '🎮', price: 90 },
   { id: 's16', emoji: '🏆', price: 150 },
   { id: 's17', emoji: '🌈', price: 45 },
-  { id: 's18', emoji: '🎨', price: 25 },
+  { id: 's18', emoji: '🔭', price: 65 },
 ];
 
 export default function App() {
@@ -96,7 +110,7 @@ export default function App() {
     const saved = localStorage.getItem('edufun_stickers');
     return saved ? JSON.parse(saved) : [];
   });
-  const [placedStickers, setPlacedStickers] = useState<{id: string, emoji: string, x: number, y: number}[]>(() => {
+  const [placedStickers, setPlacedStickers] = useState<{ id: string; emoji: string; x: number; y: number }[]>(() => {
     const saved = localStorage.getItem('edufun_placed');
     return saved ? JSON.parse(saved) : [];
   });
@@ -116,6 +130,7 @@ export default function App() {
     return saved ? JSON.parse(saved) : [];
   });
   const [activeCategory, setActiveCategory] = useState('all');
+  const [boardScene, setBoardScene] = useState('park');
 
   useEffect(() => {
     localStorage.setItem('edufun_score', score.toString());
@@ -129,17 +144,17 @@ export default function App() {
     localStorage.setItem('edufun_placed', JSON.stringify(placedStickers));
   }, [placedStickers]);
 
-  const buySticker = (sticker: typeof STICKERS[0]) => {
+  const buySticker = (sticker: (typeof STICKERS)[0]) => {
     if (unlockedStickers.includes(sticker.id)) return;
     if (score >= sticker.price) {
-      setScore(prev => prev - sticker.price);
-      setUnlockedStickers(prev => [...prev, sticker.id]);
-      playAudio('Yay! New sticker!', language);
+      setScore((prev) => prev - sticker.price);
+      setUnlockedStickers((prev) => [...prev, sticker.id]);
+      playAudio('Awesome! New sticker unlocked!', language);
       import('canvas-confetti').then((confetti) => {
-        confetti.default({ particleCount: 100, spread: 60, origin: { y: 0.5 } });
+        confetti.default({ particleCount: 90, spread: 60, origin: { y: 0.5 } });
       });
     } else {
-      playAudio('Not enough stars yet! Keep playing!', language);
+      playAudio('Earn a few more stars to unlock this sticker!', language);
     }
   };
 
@@ -147,7 +162,7 @@ export default function App() {
     const today = new Date().toDateString();
     if (dailyDate !== today) {
       const shuffled = [...ACTIVITIES].sort(() => 0.5 - Math.random());
-      const selected = shuffled.slice(0, 3).map(a => a.id);
+      const selected = shuffled.slice(0, 3).map((a) => a.id);
       setDailyDate(today);
       setDailyChallenges(selected);
       setCompletedChallenges([]);
@@ -158,7 +173,7 @@ export default function App() {
   }, [dailyDate]);
 
   const handleScore = (points: number) => {
-    setScore(prev => prev + points);
+    setScore((prev) => prev + points);
   };
 
   const handleActivitySelect = (id: string, name: string) => {
@@ -181,218 +196,251 @@ export default function App() {
 
     import('canvas-confetti').then((confetti) => {
       confetti.default({
-        particleCount: bonus ? 500 : 300,
-        spread: bonus ? 160 : 100,
-        origin: { y: 0.3 },
-        colors: ['#fde047', '#a78bfa', '#f472b6', '#38bdf8', '#4ade80']
+        particleCount: bonus ? 320 : 180,
+        spread: bonus ? 140 : 90,
+        origin: { y: 0.35 },
+        colors: ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9'],
       });
     });
-    playAudio(bonus ? 'Daily challenges completed! Amazing!' : 'Activity Completed! Great job!', language);
+    playAudio(bonus ? 'All daily quests completed! Bonus 50 stars!' : 'Activity completed! Great job!', language);
     setShowCompletion(true);
   };
 
-  const ActiveComponent = ACTIVITIES.find(a => a.id === currentActivity)?.component;
+  const ActiveComponent = ACTIVITIES.find((a) => a.id === currentActivity)?.component;
+  const filteredActivities = ACTIVITIES.filter((a) => activeCategory === 'all' || a.category === activeCategory);
 
   return (
-    <div className="min-h-screen bg-sky-100 font-sans selection:bg-indigo-100 selection:text-indigo-900 overflow-x-hidden">
-      {/* Kid-friendly background decoration */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        {/* Rainbows */}
-        <div className="absolute top-[-5%] left-[-5%] text-[20rem] opacity-30 rotate-12">🌈</div>
-        <div className="absolute bottom-[-10%] right-[-5%] text-[25rem] opacity-20 -rotate-12">🌈</div>
-        
-        {/* Unicorns */}
-        <div className="absolute top-[15%] right-[10%] text-8xl opacity-40 animate-bounce" style={{ animationDuration: '4s' }}>🦄</div>
-        <div className="absolute bottom-[20%] left-[5%] text-9xl opacity-30 animate-bounce" style={{ animationDuration: '5s', animationDelay: '1s' }}>🦄</div>
-        
-        {/* Clouds & Stars */}
-        <div className="absolute top-[30%] left-[20%] text-7xl opacity-50 animate-pulse">☁️</div>
-        <div className="absolute top-[40%] right-[25%] text-6xl opacity-50 animate-pulse" style={{ animationDelay: '2s' }}>☁️</div>
-        <div className="absolute bottom-[30%] left-[30%] text-5xl opacity-60 animate-pulse">✨</div>
-        <div className="absolute top-[20%] left-[40%] text-4xl opacity-60 animate-pulse" style={{ animationDelay: '1s' }}>⭐</div>
-        <div className="absolute bottom-[40%] right-[20%] text-5xl opacity-60 animate-pulse" style={{ animationDelay: '1.5s' }}>🌟</div>
-      </div>
+    <div className="min-h-screen bg-notebook-grid text-slate-900 selection:bg-indigo-100 selection:text-indigo-900 overflow-x-hidden">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 min-h-screen flex flex-col">
+        {/* Top Bar */}
+        <header className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200/90">
+          <button
+            onClick={() => {
+              setCurrentActivity(null);
+              setShowCompletion(false);
+            }}
+            className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer group"
+            aria-label="Go to EduFun Home"
+          >
+            <span className="w-10 h-10 bg-indigo-600 text-white rounded-xl flex items-center justify-center shadow-xs group-hover:bg-indigo-700 transition-colors">
+              <Home size={20} />
+            </span>
+            <span className="text-2xl font-extrabold tracking-tight text-slate-900 font-display">
+              Edu<span className="text-indigo-600">Fun</span>
+            </span>
+          </button>
 
-      <div className="relative max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 min-h-screen flex flex-col">
-        <header className="flex flex-wrap items-center justify-center sm:justify-between gap-4 mb-8 bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-sm border border-white">
-          <div className="flex items-center gap-3">
-            <button 
-              onClick={() => setCurrentActivity(null)}
-              className="w-12 h-12 bg-indigo-500 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 hover:scale-105 hover:rotate-3 transition-all cursor-pointer"
-              aria-label="Home"
-            >
-              <Home className="text-white" size={24} />
-            </button>
-            <h1 
-              className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight cursor-pointer hover:opacity-80 transition-opacity"
-              onClick={() => setCurrentActivity(null)}
-            >
-              Edu<span className="text-indigo-500">Fun</span>
-            </h1>
-          </div>
-          
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               onClick={() => setMuted(toggleMute())}
-              className="p-2 sm:p-3 bg-slate-100 text-slate-600 rounded-full hover:bg-slate-200 transition-colors"
-              aria-label={muted ? "Unmute" : "Mute"}
+              className="w-10 h-10 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-100 transition-colors flex items-center justify-center cursor-pointer"
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
             >
-              {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+
+            <button
               onClick={() => setShowRewards(true)}
-              className="flex items-center gap-2 bg-pink-100 px-4 py-2 rounded-xl border-2 border-pink-200 text-pink-600 font-bold shadow-sm"
+              className="h-10 px-3.5 bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 rounded-xl text-slate-800 font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <ShoppingBag size={20} />
-              <span className="hidden sm:inline">{language === 'en-IN' ? 'Rewards' : language === 'hi-IN' ? 'इनाम' : 'ઇનામ'}</span>
-            </motion.button>
-            <div className="flex items-center gap-2 bg-amber-100 px-4 py-2 rounded-xl border-2 border-amber-200">
-              <Star className="text-amber-500 fill-amber-500" size={24} />
-              <span className="font-bold text-amber-700 text-lg">{score}</span>
-            </div>
-            <div className="flex bg-slate-100 p-1.5 rounded-2xl shadow-inner">
-            {(['en-IN', 'hi-IN', 'gu-IN'] as Language[]).map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setLanguage(lang)}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                  language === lang 
-                    ? 'bg-white text-indigo-600 shadow-sm' 
-                    : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
-                }`}
-              >
-                {lang === 'en-IN' ? 'English' : lang === 'hi-IN' ? 'हिंदी' : 'ગુજરાતી'}
-              </button>
-            ))}
-            </div>
+              <ShoppingBag size={16} className="text-indigo-600" />
+              <span className="hidden sm:inline">
+                {language === 'en-IN' ? 'Stickers' : language === 'hi-IN' ? 'स्टिकर' : 'સ્ટીકર'}
+              </span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <Star size={15} className="text-amber-500 fill-amber-500" />
+              <span className="font-mono-num text-slate-900">{score}</span>
+            </button>
           </div>
         </header>
 
-        <main className="flex-1 relative flex flex-col">
+        <main className="flex-1 flex flex-col">
           <AnimatePresence mode="wait">
             {!currentActivity ? (
               <motion.div
                 key="dashboard"
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="flex flex-col gap-8 pb-12"
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="flex flex-col gap-6 pb-12"
               >
-                {/* Daily Challenges */}
-                <div className="bg-white/60 backdrop-blur-md rounded-3xl p-4 sm:p-6 border-4 border-white/50 shadow-lg">
-                  <h2 className="text-xl sm:text-2xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-                    📅 {language === 'en-IN' ? 'Daily Challenges' : language === 'hi-IN' ? 'आज की चुनौतियां' : 'આજના પડકારો'}
-                    {completedChallenges.length === 3 && ' ✨'}
-                  </h2>
-                  <div className="flex flex-wrap gap-3 sm:gap-4">
-                    {dailyChallenges.map(id => {
-                      const activity = ACTIVITIES.find(a => a.id === id);
+                {/* Compact Explorer Header + Language Switcher */}
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-1">
+                      <span>{language === 'en-IN' ? 'Ages 5–6 Explorer Edition' : language === 'hi-IN' ? '5–6 वर्ष के बच्चों के लिए' : '5–6 વર્ષના બાળકો માટે'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">{ACTIVITIES.length} {language === 'en-IN' ? 'Activities' : language === 'hi-IN' ? 'गतिविधियाँ' : 'પ્રવૃત્તિઓ'}</span>
+                    </div>
+                    <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                      {language === 'en-IN'
+                        ? 'What shall we master today?'
+                        : language === 'hi-IN'
+                          ? 'आज क्या सीखना चाहते हैं?'
+                          : 'આજે શું શીખવું છે?'}
+                    </h1>
+                  </div>
+
+                  {/* Language Segmented Control */}
+                  <div className="inline-flex bg-slate-200/70 p-1 rounded-xl self-start md:self-auto shrink-0">
+                    {(['en-IN', 'hi-IN', 'gu-IN'] as Language[]).map((lang) => (
+                      <button
+                        key={lang}
+                        onClick={() => setLanguage(lang)}
+                        className={`px-3.5 py-1.5 rounded-lg text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                          language === lang
+                            ? 'bg-white text-indigo-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {lang === 'en-IN' ? 'English' : lang === 'hi-IN' ? 'हिंदी' : 'ગુજરાતી'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Clickable Daily Quests Strip */}
+                <section className="bg-gradient-to-r from-amber-50 via-white to-sky-50 rounded-2xl p-4 sm:p-5 border-2 border-amber-200 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                      {language === 'en-IN' ? "Today's 3 Quests" : language === 'hi-IN' ? 'आज के 3 मिशन' : 'આજના 3 મિશન'}
+                    </h2>
+                    <span className="text-xs font-bold text-amber-800 font-mono-num">
+                      {completedChallenges.length} / 3 {language === 'en-IN' ? 'Done (+50 ★ bonus)' : language === 'hi-IN' ? 'पूर्ण (+50 ★)' : 'પૂર્ણ (+50 ★)'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {dailyChallenges.map((id) => {
+                      const activity = ACTIVITIES.find((a) => a.id === id);
                       if (!activity) return null;
                       const isCompleted = completedChallenges.includes(id);
                       const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
                       return (
-                        <div key={id} className={`flex items-center gap-2 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2 rounded-2xl border-2 ${isCompleted ? 'bg-green-100 border-green-300 opacity-70' : 'bg-white border-indigo-100 shadow-sm'}`}>
-                          <span className="text-xl sm:text-2xl">{isCompleted ? '✅' : activity.emoji}</span>
-                          <span className={`font-bold text-sm sm:text-base ${isCompleted ? 'text-green-700 line-through' : 'text-slate-700'}`}>{title}</span>
-                        </div>
+                        <button
+                          key={id}
+                          onClick={() => handleActivitySelect(activity.id, title)}
+                          className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 text-left transition-colors cursor-pointer ${
+                            isCompleted
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                              : 'bg-white border-amber-200/80 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800 shadow-2xs'
+                          }`}
+                        >
+                          <span className="text-2xl shrink-0">{activity.emoji}</span>
+                          <span className={`font-bold text-sm flex-1 truncate ${isCompleted ? 'line-through opacity-75' : ''}`}>
+                            {title}
+                          </span>
+                          {isCompleted && (
+                            <span className="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                              <Check size={14} />
+                            </span>
+                          )}
+                        </button>
                       );
                     })}
                   </div>
-                </div>
+                </section>
 
-                {/* Grid */}
-                <div className="flex gap-2 overflow-x-auto pb-4 hide-scrollbar">
-                  {CATEGORIES.map(cat => (
+                {/* Category Filter Tabs */}
+                <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
+                  {CATEGORIES.map((cat) => (
                     <button
                       key={cat.id}
                       onClick={() => setActiveCategory(cat.id)}
-                      className={`px-6 py-3 rounded-full font-bold text-lg whitespace-nowrap transition-all flex items-center gap-2 border-2 ${
+                      className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap shrink-0 transition-all cursor-pointer border-2 ${
                         activeCategory === cat.id
-                          ? 'bg-indigo-500 text-white border-indigo-600 shadow-md scale-105'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'
+                          ? `${cat.activeClass} shadow-sm`
+                          : 'bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
                       }`}
                     >
-                      <span>{cat.icon}</span>
                       {language === 'en-IN' ? cat.en : language === 'hi-IN' ? cat.hi : cat.gu}
                     </button>
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                  {ACTIVITIES.filter(a => activeCategory === 'all' || a.category === activeCategory).map((activity, index) => {
-                  const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
-                  
-                  return (
-                    <motion.button
-                      key={activity.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      whileHover={{ scale: 1.05, y: -5 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => handleActivitySelect(activity.id, title)}
-                      className={`${activity.color} aspect-square rounded-[2rem] p-4 sm:p-6 flex flex-col items-center justify-center gap-2 sm:gap-4 text-white shadow-lg hover:shadow-xl transition-all border-4 border-white/30 relative overflow-hidden group`}
-                    >
-                      <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors" />
-                      <span className="text-5xl sm:text-6xl drop-shadow-md transition-transform group-hover:scale-110 group-hover:rotate-6">
-                        {activity.emoji}
-                      </span>
-                      <span className="font-bold text-lg sm:text-xl text-center drop-shadow-md leading-tight">
-                        {title}
-                      </span>
-                    </motion.button>
-                  );
-                })}
+                {/* Activity Cards Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {filteredActivities.map((activity) => {
+                    const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
+                    return (
+                      <motion.button
+                        key={activity.id}
+                        whileHover={{ y: -3 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => handleActivitySelect(activity.id, title)}
+                        className={`${activity.cardTint} rounded-2xl p-4 sm:p-5 border-2 hover:shadow-md transition-all text-left flex items-center sm:flex-col sm:items-start gap-4 cursor-pointer group`}
+                      >
+                        <div className={`w-14 h-14 ${activity.accent} rounded-2xl flex items-center justify-center text-3xl text-white shadow-sm shrink-0 group-hover:scale-105 transition-transform`}>
+                          {activity.emoji}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-extrabold text-lg text-slate-900 leading-snug truncate">
+                            {title}
+                          </h3>
+                          <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                            {activity.subEn}
+                          </p>
+                        </div>
+                      </motion.button>
+                    );
+                  })}
                 </div>
               </motion.div>
             ) : showCompletion ? (
               <motion.div
                 key="completion"
-                initial={{ opacity: 0, scale: 0.8 }}
+                initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="flex-1 bg-white/90 backdrop-blur-xl rounded-[3rem] p-8 shadow-2xl border-4 border-yellow-300 flex flex-col items-center justify-center text-center min-h-[500px]"
+                exit={{ opacity: 0 }}
+                className="flex-1 bg-white rounded-3xl p-8 shadow-sm border border-slate-200 flex flex-col items-center justify-center text-center min-h-[480px]"
               >
-                <motion.div
-                  animate={{ rotate: [0, 10, -10, 10, 0], scale: [1, 1.2, 1] }}
-                  transition={{ repeat: Infinity, duration: 2 }}
-                  className="text-8xl mb-8"
-                >
-                  🏆
-                </motion.div>
-                <h2 className="text-4xl sm:text-5xl font-black text-indigo-600 mb-4">
-                  {language === 'en-IN' ? 'Activity Completed!' : language === 'hi-IN' ? 'गतिविधि पूरी हुई!' : 'પ્રવૃત્તિ પૂર્ણ!'}
+                <div className="text-7xl mb-6">🏆</div>
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-3">
+                  {language === 'en-IN' ? 'Mission Accomplished!' : language === 'hi-IN' ? 'गतिविधि पूरी हुई!' : 'પ્રવૃત્તિ પૂર્ણ!'}
                 </h2>
-                <p className="text-2xl text-slate-600 mb-12 font-bold">
-                  {language === 'en-IN' ? 'You earned stars!' : language === 'hi-IN' ? 'आपको सितारे मिले!' : 'તમે સ્ટાર્સ કમાવ્યા!'}
+                <p className="text-lg text-slate-600 mb-8 font-medium">
+                  {language === 'en-IN'
+                    ? 'You earned stars for your Sticker Collection.'
+                    : language === 'hi-IN'
+                      ? 'आपको अपने स्टिकर संग्रह के लिए सितारे मिले!'
+                      : 'તમે તમારા સ્ટીકર સંગ્રહ માટે સ્ટાર્સ કમાવ્યા!'}
                 </p>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => {
-                    setShowCompletion(false);
-                    setCurrentActivity(null);
-                  }}
-                  className="bg-indigo-500 text-white px-8 py-4 rounded-full text-2xl font-bold shadow-lg hover:bg-indigo-600 hover:shadow-xl transition-all"
-                >
-                  {language === 'en-IN' ? 'Play More' : language === 'hi-IN' ? 'और खेलें' : 'વધુ રમો'}
-                </motion.button>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    onClick={() => {
+                      setShowCompletion(false);
+                      setCurrentActivity(null);
+                    }}
+                    className="bg-indigo-600 text-white px-7 py-3.5 rounded-xl text-base font-bold shadow-xs hover:bg-indigo-700 transition-colors cursor-pointer"
+                  >
+                    {language === 'en-IN' ? 'Back to Activities' : language === 'hi-IN' ? 'और खेलें' : 'વધુ રમો'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowCompletion(false);
+                      setCurrentActivity(null);
+                      setShowRewards(true);
+                    }}
+                    className="bg-white border border-slate-200 text-slate-700 px-6 py-3.5 rounded-xl text-base font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    {language === 'en-IN' ? 'Visit Sticker Shop' : language === 'hi-IN' ? 'स्टिकर की दुकान' : 'સ્ટીકર દુકાન'}
+                  </button>
+                </div>
               </motion.div>
             ) : (
               <motion.div
                 key="activity"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, y: 20 }}
-                className="flex-1 bg-white/80 backdrop-blur-xl rounded-[2rem] sm:rounded-[3rem] p-4 sm:p-8 shadow-2xl border-4 border-white flex flex-col min-h-[500px] sm:min-h-[600px]"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="flex-1 bg-white rounded-3xl p-4 sm:p-7 shadow-sm border border-slate-200 flex flex-col min-h-[540px]"
               >
                 {ActiveComponent && (
-                  <ActiveComponent 
-                    language={language} 
-                    onComplete={handleComplete} 
-                    onBack={() => setCurrentActivity(null)} 
+                  <ActiveComponent
+                    language={language}
+                    onComplete={handleComplete}
+                    onBack={() => setCurrentActivity(null)}
                     onScore={handleScore}
                     score={score}
                   />
@@ -402,130 +450,106 @@ export default function App() {
           </AnimatePresence>
         </main>
 
+        {/* Sticker Shop & Board Modal */}
         <AnimatePresence>
           {showRewards && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4"
             >
               <motion.div
-                initial={{ scale: 0.9, y: 20 }}
+                initial={{ scale: 0.95, y: 12 }}
                 animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.9, y: 20 }}
-                className="bg-white rounded-[3rem] p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto border-4 border-pink-300 shadow-2xl"
+                exit={{ scale: 0.95, y: 12 }}
+                className="bg-white rounded-3xl p-6 sm:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl"
               >
-                <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-3xl sm:text-4xl font-black text-pink-500 flex items-center gap-3">
-                    🛍️ {language === 'en-IN' ? 'Sticker Shop' : language === 'hi-IN' ? 'स्टिकर की दुकान' : 'સ્ટીકર દુકાન'}
-                  </h2>
-                  <button onClick={() => setShowRewards(false)} className="text-slate-400 hover:text-slate-600 bg-slate-100 p-2 rounded-full">
-                    <X size={32} />
+                <div className="flex justify-between items-center mb-5">
+                  <div>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+                      {language === 'en-IN' ? 'Sticker Collection' : language === 'hi-IN' ? 'स्टिकर की दुकान' : 'સ્ટીકર દુકાન'}
+                    </h2>
+                    <p className="text-sm font-medium text-slate-500 mt-0.5 font-mono-num">
+                      {language === 'en-IN' ? 'Balance:' : language === 'hi-IN' ? 'सितारे:' : 'સ્ટાર્સ:'} ★ {score}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowRewards(false)}
+                    className="text-slate-500 hover:text-slate-900 bg-slate-100 p-2.5 rounded-xl cursor-pointer"
+                    aria-label="Close sticker shop"
+                  >
+                    <X size={22} />
                   </button>
                 </div>
 
-                <div className="flex gap-4 mb-6">
+                <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-1 mb-6">
                   <button
                     onClick={() => setRewardTab('shop')}
-                    className={`flex-1 py-3 rounded-2xl font-bold text-lg border-4 transition-all ${
-                      rewardTab === 'shop' 
-                        ? 'bg-pink-100 border-pink-300 text-pink-600' 
-                        : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
+                    className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${
+                      rewardTab === 'shop' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
                     }`}
                   >
                     {language === 'en-IN' ? 'Shop' : language === 'hi-IN' ? 'दुकान' : 'દુકાન'}
                   </button>
                   <button
                     onClick={() => setRewardTab('board')}
-                    className={`flex-1 py-3 rounded-2xl font-bold text-lg border-4 transition-all ${
-                      rewardTab === 'board' 
-                        ? 'bg-indigo-100 border-indigo-300 text-indigo-600' 
-                        : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
+                    className={`px-5 py-2 rounded-lg font-bold text-sm cursor-pointer ${
+                      rewardTab === 'board' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
                     }`}
                   >
-                    {language === 'en-IN' ? 'My Board' : language === 'hi-IN' ? 'मेरा बोर्ड' : 'મારું બોર્ડ'}
+                    {language === 'en-IN' ? 'My Sticker Board' : language === 'hi-IN' ? 'मेरा बोर्ड' : 'મારું બોર્ડ'}
                   </button>
                 </div>
 
                 {rewardTab === 'shop' ? (
-                  <>
-                    <div className="bg-amber-50 rounded-2xl p-4 mb-8 flex items-center justify-center gap-3 border-2 border-amber-200">
-                      <span className="text-lg font-bold text-amber-700">
-                        {language === 'en-IN' ? 'You have' : language === 'hi-IN' ? 'आपके पास हैं' : 'તમારી પાસે છે'}
-                      </span>
-                      <div className="flex items-center gap-1 bg-white px-3 py-1 rounded-full shadow-sm">
-                        <Star className="text-amber-500 fill-amber-500" size={20} />
-                        <span className="font-bold text-amber-700 text-xl">{score}</span>
-                      </div>
-                      <span className="text-lg font-bold text-amber-700">
-                        {language === 'en-IN' ? 'stars to spend!' : language === 'hi-IN' ? 'सितारे खर्च करने के लिए!' : 'ખર્ચવા માટે સ્ટાર્સ!'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
-                      {STICKERS.map(sticker => {
-                        const isUnlocked = unlockedStickers.includes(sticker.id);
-                        const canAfford = score >= sticker.price;
-                        
-                        return (
-                          <motion.button
-                            key={sticker.id}
-                            whileHover={!isUnlocked ? { scale: 1.05 } : {}}
-                            whileTap={!isUnlocked ? { scale: 0.95 } : {}}
-                            onClick={() => buySticker(sticker)}
-                            className={`relative aspect-square rounded-2xl flex flex-col items-center justify-center gap-2 border-4 transition-all ${
-                              isUnlocked 
-                                ? 'bg-gradient-to-br from-green-100 to-emerald-50 border-green-300 shadow-inner' 
-                                : canAfford
-                                  ? 'bg-white border-pink-200 shadow-md hover:border-pink-400 hover:shadow-lg cursor-pointer'
-                                  : 'bg-slate-50 border-slate-200 opacity-70 cursor-not-allowed'
-                            }`}
-                          >
-                            <span className={`text-4xl sm:text-5xl ${!isUnlocked && 'grayscale opacity-50'}`}>
-                              {sticker.emoji}
-                            </span>
-                            
-                            {!isUnlocked && (
-                              <div className={`absolute -bottom-3 px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-sm border-2 ${
-                                canAfford ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-slate-200 text-slate-500 border-slate-300'
-                              }`}>
-                                <Star size={12} className={canAfford ? 'fill-amber-500 text-amber-500' : 'fill-slate-400 text-slate-400'} />
-                                {sticker.price}
-                              </div>
-                            )}
-                            
-                            {isUnlocked && (
-                              <div className="absolute -top-2 -right-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full font-bold shadow-sm border-2 border-white">
-                                ✓
-                              </div>
-                            )}
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3.5">
+                    {STICKERS.map((sticker) => {
+                      const isUnlocked = unlockedStickers.includes(sticker.id);
+                      const canAfford = score >= sticker.price;
+                      return (
+                        <button
+                          key={sticker.id}
+                          onClick={() => buySticker(sticker)}
+                          className={`relative aspect-square rounded-2xl flex flex-col items-center justify-center gap-1.5 border-2 transition-all ${
+                            isUnlocked
+                              ? 'bg-emerald-50 border-emerald-200'
+                              : canAfford
+                                ? 'bg-white border-slate-200 hover:border-indigo-400 cursor-pointer shadow-xs'
+                                : 'bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed'
+                          }`}
+                        >
+                          <span className={`text-4xl ${!isUnlocked ? 'grayscale opacity-50' : ''}`}>
+                            {sticker.emoji}
+                          </span>
+                          <span className="text-xs font-bold font-mono-num text-slate-600">
+                            {isUnlocked ? 'Owned' : `★ ${sticker.price}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-4">
-                    <div className="flex gap-2 overflow-x-auto p-2 bg-slate-100 rounded-2xl border-2 border-slate-200">
+                    <div className="flex gap-2 overflow-x-auto p-2.5 bg-slate-50 rounded-2xl border border-slate-200">
                       {unlockedStickers.length === 0 ? (
-                        <p className="text-slate-500 p-2 text-center w-full">
-                          {language === 'en-IN' ? 'Buy stickers from the shop first!' : language === 'hi-IN' ? 'पहले दुकान से स्टिकर खरीदें!' : 'પહેલા દુકાનમાંથી સ્ટીકર ખરીદો!'}
+                        <p className="text-slate-500 text-sm font-medium p-2 text-center w-full">
+                          {language === 'en-IN' ? 'Unlock stickers in the Shop tab to place them here!' : language === 'hi-IN' ? 'पहले दुकान से स्टिकर खरीदें!' : 'પહેલા દુકાનમાંથી સ્ટીકર ખરીદો!'}
                         </p>
                       ) : (
-                        unlockedStickers.map(id => {
-                          const sticker = STICKERS.find(s => s.id === id);
+                        unlockedStickers.map((id) => {
+                          const sticker = STICKERS.find((s) => s.id === id);
                           if (!sticker) return null;
                           return (
                             <button
                               key={id}
-                              onClick={() => {
-                                setPlacedStickers(prev => [
+                              onClick={() =>
+                                setPlacedStickers((prev) => [
                                   ...prev,
-                                  { id: Math.random().toString(), emoji: sticker.emoji, x: 0, y: 0 }
-                                ]);
-                              }}
-                              className="text-4xl bg-white p-2 rounded-xl border-2 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 transition-all shrink-0"
+                                  { id: Math.random().toString(), emoji: sticker.emoji, x: 40, y: 40 },
+                                ])
+                              }
+                              className="text-3xl bg-white p-2 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer shrink-0"
                             >
                               {sticker.emoji}
                             </button>
@@ -533,23 +557,43 @@ export default function App() {
                         })
                       )}
                     </div>
-                    
-                    <div className="relative w-full h-[400px] bg-sky-100 rounded-3xl border-4 border-sky-300 overflow-hidden shadow-inner" style={{ backgroundImage: 'radial-gradient(#bae6fd 2px, transparent 2px)', backgroundSize: '20px 20px' }}>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {BOARD_SCENES.map((scene) => (
+                        <button
+                          key={scene.id}
+                          onClick={() => setBoardScene(scene.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                            boardScene === scene.id
+                              ? 'bg-indigo-600 text-white border-indigo-700'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                          }`}
+                        >
+                          {scene.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div
+                      className={`relative w-full h-[360px] rounded-2xl border-2 overflow-hidden shadow-inner ${
+                        BOARD_SCENES.find((s) => s.id === boardScene)?.style ?? BOARD_SCENES[0].style
+                      }`}
+                    >
                       {placedStickers.map((sticker) => (
                         <motion.div
                           key={sticker.id}
                           drag
                           dragMomentum={false}
-                          initial={{ scale: 0, x: 150, y: 150 }}
+                          initial={{ scale: 0.5 }}
                           animate={{ scale: 1 }}
-                          className="absolute text-6xl cursor-grab active:cursor-grabbing drop-shadow-md"
+                          className="absolute text-5xl cursor-grab active:cursor-grabbing select-none drop-shadow-sm"
                           style={{ x: sticker.x, y: sticker.y }}
                           onDragEnd={(_, info) => {
-                            setPlacedStickers(prev => prev.map(s => 
-                              s.id === sticker.id 
-                                ? { ...s, x: s.x + info.offset.x, y: s.y + info.offset.y }
-                                : s
-                            ));
+                            setPlacedStickers((prev) =>
+                              prev.map((s) =>
+                                s.id === sticker.id ? { ...s, x: s.x + info.offset.x, y: s.y + info.offset.y } : s
+                              )
+                            );
                           }}
                         >
                           {sticker.emoji}
@@ -558,7 +602,7 @@ export default function App() {
                       {placedStickers.length > 0 && (
                         <button
                           onClick={() => setPlacedStickers([])}
-                          className="absolute bottom-4 right-4 bg-white/80 backdrop-blur-sm text-slate-500 px-4 py-2 rounded-full text-sm font-bold border-2 border-slate-200 hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-all"
+                          className="absolute bottom-3 right-3 bg-white/90 text-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer shadow-xs"
                         >
                           {language === 'en-IN' ? 'Clear Board' : language === 'hi-IN' ? 'बोर्ड साफ़ करें' : 'બોર્ડ સાફ કરો'}
                         </button>

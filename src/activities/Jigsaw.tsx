@@ -1,159 +1,168 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { ActivityProps } from '../types';
 import { ActivityHeader } from '../components/ActivityHeader';
-import { playAudio } from '../lib/audio';
+import { playAudio, playFeedback } from '../lib/audio';
 import { Eye, EyeOff } from 'lucide-react';
 
 const TRANSLATIONS = {
-  'en-IN': { title: 'Jigsaw Puzzle', instruction: 'Swap the pieces to complete the picture' },
-  'hi-IN': { title: 'जिगसॉ पहेली', instruction: 'चित्र पूरा करने के लिए टुकड़ों की अदला-बदली करें' },
-  'gu-IN': { title: 'જીગ્સૉ કોયડો', instruction: 'ચિત્ર પૂર્ણ કરવા માટે ટુકડાઓ બદલો' },
+  'en-IN': {
+    title: 'Jigsaw Puzzle',
+    instruction: 'Tap two tiles to swap them and complete the picture!',
+    preview: 'Hold Preview',
+    swaps: 'Swaps',
+    modes: { standard: '3×3 (9 pcs)', challenge: '4×4 (16 pcs)' },
+  },
+  'hi-IN': {
+    title: 'जिगसॉ पहेली',
+    instruction: 'चित्र पूरा करने के लिए दो टुकड़ों को टैप करके बदलें!',
+    preview: 'पूर्वावलोकन',
+    swaps: 'चालें',
+    modes: { standard: '3×3 (9 टुकड़े)', challenge: '4×4 (16 टुकड़े)' },
+  },
+  'gu-IN': {
+    title: 'જીગ્સૉ કોયડો',
+    instruction: 'ચિત્ર પૂર્ણ કરવા બે ટુકડાઓ પર ટૅપ કરીને બદલો!',
+    preview: 'પૂર્વાવલોકન',
+    swaps: 'ચાલ',
+    modes: { standard: '3×3 (9 ટુકડા)', challenge: '4×4 (16 ટુકડા)' },
+  },
 };
 
-const SVG_BEAR = encodeURIComponent(`
+const SVG_ROCKET = encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#4ade80"/>
-  <circle cx="150" cy="150" r="80" fill="#8b5cf6"/>
-  <circle cx="80" cy="90" r="30" fill="#7c3aed"/>
-  <circle cx="220" cy="90" r="30" fill="#7c3aed"/>
-  <circle cx="80" cy="90" r="15" fill="#fbcfe8"/>
-  <circle cx="220" cy="90" r="15" fill="#fbcfe8"/>
-  <circle cx="120" cy="130" r="10" fill="#ffffff"/>
-  <circle cx="180" cy="130" r="10" fill="#ffffff"/>
-  <circle cx="120" cy="130" r="5" fill="#000000"/>
-  <circle cx="180" cy="130" r="5" fill="#000000"/>
-  <ellipse cx="150" cy="170" rx="30" ry="25" fill="#fbcfe8"/>
-  <ellipse cx="150" cy="160" rx="10" ry="8" fill="#000000"/>
-  <path d="M 140 175 Q 150 185 160 175" stroke="#000000" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect width="300" height="300" fill="#1e1b4b"/>
+  <circle cx="48" cy="52" r="3" fill="#fde047"/>
+  <circle cx="250" cy="70" r="4" fill="#fff"/>
+  <circle cx="70" cy="230" r="3" fill="#fff"/>
+  <circle cx="240" cy="240" r="18" fill="#fbbf24"/>
+  <path d="M 150 38 Q 186 100 186 184 L 114 184 Q 114 100 150 38 Z" fill="#f1f5f9"/>
+  <path d="M 114 184 L 84 226 L 128 184 Z" fill="#ef4444"/>
+  <path d="M 186 184 L 216 226 L 172 184 Z" fill="#ef4444"/>
+  <circle cx="150" cy="120" r="20" fill="#38bdf8" stroke="#0284c7" stroke-width="5"/>
+  <path d="M 128 184 Q 150 232 172 184 Z" fill="#f97316"/>
+  <path d="M 138 184 Q 150 212 162 184 Z" fill="#fde047"/>
 </svg>
 `);
 
-const SVG_CAR = encodeURIComponent(`
+const SVG_CASTLE = encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#60a5fa"/>
-  <rect x="50" y="150" width="200" height="60" rx="10" fill="#ef4444"/>
-  <path d="M 80 150 L 100 100 L 200 100 L 220 150 Z" fill="#fca5a5"/>
-  <circle cx="90" cy="210" r="25" fill="#1f2937"/>
-  <circle cx="90" cy="210" r="10" fill="#9ca3af"/>
-  <circle cx="210" cy="210" r="25" fill="#1f2937"/>
-  <circle cx="210" cy="210" r="10" fill="#9ca3af"/>
-  <rect x="140" y="105" width="50" height="40" fill="#bfdbfe"/>
+  <rect width="300" height="210" fill="#7dd3fc"/>
+  <rect y="210" width="300" height="90" fill="#4ade80"/>
+  <circle cx="250" cy="55" r="26" fill="#fde047"/>
+  <rect x="70" y="120" width="160" height="100" fill="#e2e8f0"/>
+  <rect x="50" y="90" width="45" height="130" fill="#cbd5e1"/>
+  <rect x="205" y="90" width="45" height="130" fill="#cbd5e1"/>
+  <polygon points="72,40 42,90 102,90" fill="#4f46e5"/>
+  <polygon points="227,40 197,90 257,90" fill="#4f46e5"/>
+  <polygon points="150,60 115,120 185,120" fill="#ec4899"/>
+  <path d="M 128 220 V 170 A 22 22 0 0 1 172 170 V 220 Z" fill="#78350f"/>
+  <rect x="65" y="130" width="15" height="25" rx="7" fill="#1e293b"/>
+  <rect x="220" y="130" width="15" height="25" rx="7" fill="#1e293b"/>
+</svg>
+`);
+
+const SVG_REEF = encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <rect width="300" height="300" fill="#0284c7"/>
+  <rect y="235" width="300" height="65" fill="#fde68a"/>
+  <circle cx="65" cy="60" r="10" fill="#bae6fd" opacity="0.6"/>
+  <circle cx="80" cy="40" r="6" fill="#bae6fd" opacity="0.6"/>
+  <ellipse cx="145" cy="145" rx="58" ry="34" fill="#fb923c"/>
+  <polygon points="200,145 245,112 245,178" fill="#ea580c"/>
+  <rect x="125" y="114" width="14" height="62" fill="#ffffff" opacity="0.9"/>
+  <circle cx="110" cy="138" r="7" fill="#0f172a"/>
+  <circle cx="108" cy="136" r="2.5" fill="#ffffff"/>
+  <path d="M 40 245 Q 55 190 45 160" stroke="#16a34a" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <path d="M 255 245 Q 240 190 260 165" stroke="#22c55e" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <circle cx="180" cy="255" r="14" fill="#ec4899"/>
 </svg>
 `);
 
 const SVG_HOUSE = encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#fde047"/>
-  <rect x="80" y="140" width="140" height="120" fill="#f8fafc"/>
-  <polygon points="150,50 50,140 250,140" fill="#ef4444"/>
-  <rect x="130" y="200" width="40" height="60" fill="#8b5cf6"/>
-  <circle cx="160" cy="230" r="4" fill="#fbbf24"/>
-  <rect x="100" y="160" width="30" height="30" fill="#93c5fd"/>
-  <rect x="170" y="160" width="30" height="30" fill="#93c5fd"/>
-</svg>
-`);
-
-const SVG_FLOWER = encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#a7f3d0"/>
-  <rect x="145" y="150" width="10" height="120" fill="#16a34a"/>
-  <path d="M 145 220 Q 100 200 145 250" fill="#22c55e"/>
-  <path d="M 155 200 Q 200 180 155 230" fill="#22c55e"/>
-  <circle cx="150" cy="130" r="30" fill="#fbbf24"/>
-  <circle cx="150" cy="80" r="25" fill="#f472b6"/>
-  <circle cx="150" cy="180" r="25" fill="#f472b6"/>
-  <circle cx="100" cy="130" r="25" fill="#f472b6"/>
-  <circle cx="200" cy="130" r="25" fill="#f472b6"/>
-  <circle cx="115" cy="95" r="25" fill="#f472b6"/>
-  <circle cx="185" cy="95" r="25" fill="#f472b6"/>
-  <circle cx="115" cy="165" r="25" fill="#f472b6"/>
-  <circle cx="185" cy="165" r="25" fill="#f472b6"/>
-</svg>
-`);
-
-const SVG_ROCKET = encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-  <rect width="300" height="300" fill="#1e1b4b"/>
-  <circle cx="50" cy="50" r="2" fill="#fff"/>
-  <circle cx="250" cy="80" r="3" fill="#fff"/>
-  <circle cx="80" cy="220" r="2" fill="#fff"/>
-  <circle cx="220" cy="250" r="2" fill="#fff"/>
-  <path d="M 150 40 Q 180 100 180 180 L 120 180 Q 120 100 150 40 Z" fill="#e2e8f0"/>
-  <path d="M 120 180 L 90 220 L 130 180 Z" fill="#ef4444"/>
-  <path d="M 180 180 L 210 220 L 170 180 Z" fill="#ef4444"/>
-  <circle cx="150" cy="120" r="15" fill="#38bdf8"/>
-  <path d="M 130 180 Q 150 220 170 180 Z" fill="#f97316"/>
-  <path d="M 140 180 Q 150 200 160 180 Z" fill="#fbbf24"/>
+  <rect width="300" height="215" fill="#bae6fd"/>
+  <rect y="215" width="300" height="85" fill="#86efac"/>
+  <circle cx="52" cy="52" r="24" fill="#facc15"/>
+  <rect x="80" y="130" width="140" height="105" fill="#fef3c7"/>
+  <polygon points="150,48 56,130 244,130" fill="#ef4444"/>
+  <rect x="130" y="175" width="40" height="60" rx="4" fill="#7c3aed"/>
+  <circle cx="160" cy="206" r="4" fill="#fbbf24"/>
+  <rect x="96" y="148" width="28" height="28" rx="4" fill="#38bdf8"/>
+  <rect x="176" y="148" width="28" height="28" rx="4" fill="#38bdf8"/>
 </svg>
 `);
 
 const IMAGES = [
-  `data:image/svg+xml;utf8,${SVG_BEAR}`,
-  `data:image/svg+xml;utf8,${SVG_CAR}`,
+  `data:image/svg+xml;utf8,${SVG_ROCKET}`,
+  `data:image/svg+xml;utf8,${SVG_CASTLE}`,
+  `data:image/svg+xml;utf8,${SVG_REEF}`,
   `data:image/svg+xml;utf8,${SVG_HOUSE}`,
-  `data:image/svg+xml;utf8,${SVG_FLOWER}`,
-  `data:image/svg+xml;utf8,${SVG_ROCKET}`
 ];
 
 export default function Jigsaw({ language, onComplete, onBack, onScore }: ActivityProps) {
-  const [images, setImages] = useState<string[]>([]);
+  const [gridSize, setGridSize] = useState<3 | 4>(3);
+  const [images] = useState<string[]>(() => [...IMAGES].sort(() => Math.random() - 0.5));
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [pieces, setPieces] = useState<number[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [swaps, setSwaps] = useState(0);
   const t = TRANSLATIONS[language];
-
-  useEffect(() => {
-    setImages([...IMAGES].sort(() => Math.random() - 0.5));
-  }, []);
 
   const imageUrl = images[currentImageIndex];
 
-  const generateLevel = () => {
-    let newPieces = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    // Shuffle
-    for (let i = newPieces.length - 1; i > 0; i--) {
+  const generateLevel = useCallback((size: 3 | 4) => {
+    const count = size * size;
+    const arr = Array.from({ length: count }, (_, i) => i);
+    for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [newPieces[i], newPieces[j]] = [newPieces[j], newPieces[i]];
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
-    setPieces(newPieces);
+    if (arr.every((p, idx) => p === idx)) {
+      [arr[0], arr[1]] = [arr[1], arr[0]];
+    }
+    setPieces(arr);
     setSelected(null);
-  };
+    setSwaps(0);
+  }, []);
 
   useEffect(() => {
     if (imageUrl) {
-      generateLevel();
+      generateLevel(gridSize);
       playAudio(t.instruction, language);
     }
-  }, [imageUrl, language, t.instruction]);
+  }, [imageUrl, gridSize, generateLevel, language, t.instruction]);
 
   const handlePieceClick = (index: number) => {
     if (selected === null) {
       setSelected(index);
-      playAudio('Pop', 'en-IN');
-    } else {
-      const newPieces = [...pieces];
-      [newPieces[selected], newPieces[index]] = [newPieces[index], newPieces[selected]];
-      setPieces(newPieces);
+      return;
+    }
+    if (selected === index) {
       setSelected(null);
+      return;
+    }
 
-      if (newPieces.every((p, i) => p === i)) {
-        confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-        playAudio('Perfect picture!', 'en-IN');
-        if (onScore) onScore(10);
-        setTimeout(() => {
-          const nextIndex = currentImageIndex + 1;
-          if (nextIndex >= images.length) {
-            onComplete();
-          } else {
-            setCurrentImageIndex(nextIndex);
-          }
-        }, 3000);
-      } else {
-        playAudio('Click', 'en-IN');
-      }
+    const newPieces = [...pieces];
+    [newPieces[selected], newPieces[index]] = [newPieces[index], newPieces[selected]];
+    setPieces(newPieces);
+    setSelected(null);
+    setSwaps((s) => s + 1);
+
+    if (newPieces.every((p, i) => p === i)) {
+      confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+      playFeedback(true, language);
+      if (onScore) onScore(gridSize === 4 ? 25 : 15);
+      setTimeout(() => {
+        const nextIndex = currentImageIndex + 1;
+        if (nextIndex >= images.length) {
+          onComplete();
+        } else {
+          setCurrentImageIndex(nextIndex);
+        }
+      }, 1800);
     }
   };
 
@@ -161,56 +170,83 @@ export default function Jigsaw({ language, onComplete, onBack, onScore }: Activi
 
   return (
     <div className="flex flex-col h-full">
-      <ActivityHeader title={t.title} instruction={t.instruction} language={language} onBack={onBack} />
-      
-      <div className="flex-1 flex flex-col items-center justify-center gap-8 relative">
-        <button 
-          className="absolute top-0 right-4 sm:right-8 flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-md text-slate-600 font-bold hover:bg-slate-50 active:scale-95 transition-all z-10"
-          onPointerDown={() => setShowPreview(true)}
-          onPointerUp={() => setShowPreview(false)}
-          onPointerLeave={() => setShowPreview(false)}
-        >
-          {showPreview ? <EyeOff size={20} /> : <Eye size={20} />}
-          Preview
-        </button>
+      <ActivityHeader
+        title={t.title}
+        instruction={t.instruction}
+        language={language}
+        onBack={onBack}
+        progress={{ current: currentImageIndex + 1, total: images.length }}
+      />
 
-        <div className="w-[300px] h-[300px] sm:w-[360px] sm:h-[360px] relative bg-slate-200 p-2 rounded-xl shadow-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-1">
+          {([3, 4] as const).map((sz) => (
+            <button
+              key={sz}
+              onClick={() => setGridSize(sz)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                gridSize === sz ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {sz === 3 ? t.modes.standard : t.modes.challenge}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-bold text-slate-600 font-mono-num">
+            {t.swaps}: <span className="text-slate-900">{swaps}</span>
+          </span>
+          <button
+            className="flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-xs text-slate-700 text-sm font-semibold hover:bg-slate-50 cursor-pointer select-none"
+            onPointerDown={() => setShowPreview(true)}
+            onPointerUp={() => setShowPreview(false)}
+            onPointerLeave={() => setShowPreview(false)}
+          >
+            {showPreview ? <EyeOff size={16} /> : <Eye size={16} />}
+            {t.preview}
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center py-2">
+        <div className="w-[300px] h-[300px] sm:w-[380px] sm:h-[380px] relative bg-slate-200 p-2 rounded-2xl shadow-md border border-slate-300">
           <AnimatePresence>
             {showPreview && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-2 z-20 rounded-lg overflow-hidden"
-                style={{
-                  backgroundImage: `url(${imageUrl})`,
-                  backgroundSize: '100% 100%',
-                }}
+                className="absolute inset-2 z-20 rounded-xl overflow-hidden"
+                style={{ backgroundImage: `url(${imageUrl})`, backgroundSize: '100% 100%' }}
               />
             )}
           </AnimatePresence>
-          <div className="w-full h-full grid grid-cols-3 gap-1">
+
+          <div
+            className="w-full h-full grid gap-1"
+            style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
+          >
             {pieces.map((piece, i) => {
-              const x = (piece % 3) * 50;
-              const y = Math.floor(piece / 3) * 50;
+              const x = (piece % gridSize) * (100 / (gridSize - 1));
+              const y = Math.floor(piece / gridSize) * (100 / (gridSize - 1));
               return (
                 <motion.div
                   key={i}
-                  whileHover={{ scale: 0.95 }}
+                  whileHover={{ scale: 0.97 }}
                   onClick={() => handlePieceClick(i)}
-                  className={`cursor-pointer rounded-lg overflow-hidden border-2 ${selected === i ? 'border-sky-500 scale-95' : 'border-transparent'}`}
+                  className={`cursor-pointer rounded-lg overflow-hidden border-2 transition-transform ${
+                    selected === i ? 'border-indigo-600 scale-95 ring-2 ring-indigo-300' : 'border-white/40'
+                  }`}
                   style={{
                     backgroundImage: `url(${imageUrl})`,
-                    backgroundSize: '300% 300%',
+                    backgroundSize: `${gridSize * 100}% ${gridSize * 100}%`,
                     backgroundPosition: `${x}% ${y}%`,
                   }}
                 />
               );
             })}
           </div>
-        </div>
-        <div className="text-slate-500 font-medium bg-white px-6 py-2 rounded-full shadow-sm">
-          Tap two pieces to swap them. Hold Preview to peek!
         </div>
       </div>
     </div>

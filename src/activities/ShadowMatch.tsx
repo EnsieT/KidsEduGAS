@@ -3,100 +3,124 @@ import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { ActivityProps } from '../types';
 import { ActivityHeader } from '../components/ActivityHeader';
-import { playAudio } from '../lib/audio';
+import { playAudio, playFeedback } from '../lib/audio';
 
 const TRANSLATIONS = {
-  'en-IN': { title: 'Shadow Match', instruction: 'Match the object to its shadow!' },
-  'hi-IN': { title: 'परछाई मिलाओ', instruction: 'वस्तु को उसकी परछाई से मिलाओ!' },
-  'gu-IN': { title: 'પડછાયો મેળવો', instruction: 'વસ્તુને તેના પડછાયા સાથે મેળવો!' },
+  'en-IN': { title: 'Shadow Detective', instruction: 'Look closely at the shape! Even rotated shadows can be spotted!' },
+  'hi-IN': { title: 'परछाई जासूस', instruction: 'आकार को ध्यान से देखें और सही परछाई मिलाएँ!' },
+  'gu-IN': { title: 'પડછાયા જાસૂસ', instruction: 'આકારને ધ્યાનથી જુઓ અને સાચો પડછાયો મેળવો!' },
 };
 
-const ITEMS = [
-  { id: 1, emoji: '🍎' },
-  { id: 2, emoji: '🚗' },
-  { id: 3, emoji: '🐶' },
-  { id: 4, emoji: '🧸' },
-  { id: 5, emoji: '🦋' },
-  { id: 6, emoji: '🎸' },
-  { id: 7, emoji: '🚀' },
-  { id: 8, emoji: '🍕' },
+// Similar-category clusters make silhouette matching genuinely interesting for 5-6 year olds
+const CLUSTERS = [
+  ['🦈', '🐳', '🐬', '🐙'],
+  ['✈️', '🚁', '🚀', '⛵'],
+  ['🦖', '🦕', '🐊', '🐢'],
+  ['🦋', '🐝', '🐞', '🪲'],
+  ['🎸', '🎻', '🎺', '🥁'],
+  ['🦒', '🐘', '🐪', '🦘'],
 ];
 
+interface ShadowRound {
+  target: string;
+  options: string[];
+  rotation: number;
+}
+
+const TOTAL_ROUNDS = 6;
+
+function buildRounds(): ShadowRound[] {
+  return [...CLUSTERS]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, TOTAL_ROUNDS)
+    .map((cluster, idx) => {
+      const shuffled = [...cluster].sort(() => Math.random() - 0.5);
+      const target = shuffled[0];
+      const rotation = idx >= 3 ? [15, -15, 25, -25][idx % 4] : 0;
+      return { target, options: [...cluster].sort(() => Math.random() - 0.5), rotation };
+    });
+}
+
 export default function ShadowMatch({ language, onComplete, onBack, onScore }: ActivityProps) {
-  const [target, setTarget] = useState(ITEMS[0]);
-  const [options, setOptions] = useState<typeof ITEMS>([]);
+  const [rounds] = useState<ShadowRound[]>(() => buildRounds());
   const [round, setRound] = useState(0);
+  const [locked, setLocked] = useState(false);
+  const [wrongOpt, setWrongOpt] = useState<string | null>(null);
   const t = TRANSLATIONS[language];
 
-  const generateLevel = () => {
-    const shuffled = [...ITEMS].sort(() => 0.5 - Math.random());
-    const newTarget = shuffled[0];
-    const newOptions = shuffled.slice(0, 3).sort(() => 0.5 - Math.random());
-    
-    setTarget(newTarget);
-    setOptions(newOptions);
-  };
+  const current = rounds[round];
 
   useEffect(() => {
-    generateLevel();
     playAudio(t.instruction, language);
-  }, []);
+  }, [round, language, t.instruction]);
 
-  const handleMatch = (selectedId: number) => {
-    if (selectedId === target.id) {
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      playAudio('Great job!', 'en-IN');
+  const handleMatch = (emoji: string) => {
+    if (locked) return;
+    if (emoji === current.target) {
+      setLocked(true);
+      setWrongOpt(null);
+      confetti({ particleCount: 95, spread: 70, origin: { y: 0.6 } });
+      playFeedback(true, language);
       if (onScore) onScore(10);
-      
+
       const nextRound = round + 1;
-      setRound(nextRound);
-      
       setTimeout(() => {
-        if (nextRound >= 5) {
+        if (nextRound >= TOTAL_ROUNDS) {
           onComplete();
         } else {
-          generateLevel();
+          setRound(nextRound);
+          setLocked(false);
         }
-      }, 1500);
+      }, 1200);
     } else {
-      playAudio('Try again.', 'en-IN');
+      setWrongOpt(emoji);
+      playFeedback(false, language);
     }
   };
 
   return (
     <div className="flex flex-col h-full">
-      <ActivityHeader title={t.title} instruction={t.instruction} language={language} onBack={onBack} />
-      
-      <div className="flex-1 flex flex-col items-center justify-center gap-12">
-        {/* Target Shadow */}
-        <motion.div 
-          initial={{ scale: 0.8, opacity: 0 }}
+      <ActivityHeader
+        title={t.title}
+        instruction={t.instruction}
+        language={language}
+        onBack={onBack}
+        progress={{ current: round + 1, total: TOTAL_ROUNDS }}
+      />
+
+      <div className="flex-1 flex flex-col items-center justify-center gap-10 py-4">
+        <motion.div
+          key={round}
+          initial={{ scale: 0.85, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          key={target.id}
-          className="w-48 h-48 bg-slate-200 rounded-3xl flex items-center justify-center border-4 border-slate-300 shadow-inner"
+          className="w-44 h-44 sm:w-52 sm:h-52 bg-slate-100 rounded-3xl flex items-center justify-center border-2 border-slate-200 shadow-inner"
         >
-          <span 
-            className="text-8xl brightness-0 opacity-40 drop-shadow-md"
-            style={{ filter: 'brightness(0) drop-shadow(0 4px 4px rgba(0,0,0,0.2))' }}
+          <span
+            className="text-8xl select-none"
+            style={{
+              filter: 'brightness(0) opacity(0.75)',
+              transform: `rotate(${current.rotation}deg)`,
+              display: 'inline-block',
+            }}
           >
-            {target.emoji}
+            {current.target}
           </span>
         </motion.div>
 
-        {/* Options */}
-        <div className="flex gap-6">
-          {options.map((option, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-xl">
+          {current.options.map((emoji) => (
             <motion.button
-              key={`${option.id}-${i}`}
-              initial={{ y: 50, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: i * 0.1 }}
-              whileHover={{ scale: 1.1, y: -5 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={() => handleMatch(option.id)}
-              className="w-32 h-32 bg-white rounded-3xl shadow-xl border-4 border-indigo-100 flex items-center justify-center text-6xl hover:border-indigo-400 hover:bg-indigo-50 transition-all"
+              key={emoji}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => handleMatch(emoji)}
+              className={`h-24 sm:h-28 bg-white rounded-2xl shadow-sm border-2 flex items-center justify-center text-6xl cursor-pointer transition-colors ${
+                wrongOpt === emoji
+                  ? 'border-rose-400 bg-rose-50'
+                  : 'border-slate-200 hover:border-indigo-400 hover:bg-indigo-50'
+              }`}
             >
-              {option.emoji}
+              {emoji}
             </motion.button>
           ))}
         </div>
