@@ -90,6 +90,93 @@ export const playSfx = (effect: SfxType) => {
   }
 };
 
+export type CreatureSoundType =
+  | 'roar'
+  | 'trumpet'
+  | 'snort'
+  | 'bark'
+  | 'peacock'
+  | 'hoot'
+  | 'penguin'
+  | 'bubbles'
+  | 'splash';
+
+function scheduleGlide(
+  ctx: AudioContext,
+  startFreq: number,
+  endFreq: number,
+  startOffset: number,
+  duration: number,
+  type: OscillatorType = 'sine',
+  volume = 0.2
+) {
+  const now = ctx.currentTime + startOffset;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(startFreq, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.03);
+}
+
+export const playCreatureSound = (sound: CreatureSoundType) => {
+  if (isMuted) return;
+  const ctx = getSfxContext();
+  if (!ctx) return;
+
+  switch (sound) {
+    case 'roar':
+      scheduleGlide(ctx, 165, 72, 0, 0.55, 'sawtooth', 0.16);
+      scheduleGlide(ctx, 110, 58, 0.06, 0.52, 'triangle', 0.2);
+      break;
+    case 'trumpet':
+      scheduleGlide(ctx, 290, 640, 0, 0.24, 'sawtooth', 0.14);
+      scheduleGlide(ctx, 640, 480, 0.22, 0.32, 'sawtooth', 0.13);
+      scheduleGlide(ctx, 580, 720, 0.05, 0.22, 'triangle', 0.14);
+      break;
+    case 'snort':
+      scheduleGlide(ctx, 220, 150, 0, 0.16, 'triangle', 0.16);
+      scheduleGlide(ctx, 200, 140, 0.2, 0.18, 'triangle', 0.15);
+      break;
+    case 'bark':
+      scheduleGlide(ctx, 520, 310, 0, 0.14, 'sawtooth', 0.12);
+      scheduleGlide(ctx, 560, 340, 0.19, 0.16, 'sawtooth', 0.12);
+      break;
+    case 'peacock':
+      scheduleGlide(ctx, 620, 920, 0, 0.18, 'triangle', 0.18);
+      scheduleGlide(ctx, 900, 540, 0.18, 0.34, 'sawtooth', 0.11);
+      break;
+    case 'hoot':
+      scheduleTone(ctx, 430, 0, 0.22, 'sine', 0.24);
+      scheduleTone(ctx, 392, 0.3, 0.16, 'sine', 0.22);
+      scheduleGlide(ctx, 415, 365, 0.5, 0.3, 'sine', 0.22);
+      break;
+    case 'penguin':
+      scheduleGlide(ctx, 520, 680, 0, 0.12, 'triangle', 0.18);
+      scheduleGlide(ctx, 620, 460, 0.16, 0.16, 'triangle', 0.18);
+      scheduleGlide(ctx, 540, 660, 0.36, 0.12, 'triangle', 0.16);
+      break;
+    case 'bubbles':
+      scheduleGlide(ctx, 280, 620, 0, 0.1, 'sine', 0.18);
+      scheduleGlide(ctx, 380, 780, 0.11, 0.1, 'sine', 0.18);
+      scheduleGlide(ctx, 460, 940, 0.22, 0.11, 'sine', 0.18);
+      scheduleGlide(ctx, 340, 720, 0.35, 0.1, 'sine', 0.16);
+      break;
+    case 'splash':
+      scheduleTone(ctx, 110, 0, 0.18, 'triangle', 0.22);
+      scheduleTone(ctx, 123, 0.22, 0.18, 'triangle', 0.22);
+      scheduleGlide(ctx, 260, 580, 0.42, 0.12, 'sine', 0.16);
+      scheduleGlide(ctx, 340, 760, 0.54, 0.12, 'sine', 0.16);
+      break;
+  }
+};
+
 const PRAISE: Record<Language, string[]> = {
   'en-IN': ['Awesome job!', 'You got it!', 'Well done!', 'Brilliant!', 'Spot on!'],
   'hi-IN': ['बहुत बढ़िया!', 'शाबाश!', 'बिल्कुल सही!', 'कमाल कर दिया!'],

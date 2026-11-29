@@ -46,6 +46,7 @@ import CodeRobot from './activities/CodeRobot';
 import ToyShop from './activities/ToyShop';
 import SeasonsCalendar from './activities/SeasonsCalendar';
 import FiveSenses from './activities/FiveSenses';
+import WildlifeDetective from './activities/WildlifeDetective';
 
 const CATEGORIES = [
   { id: 'all', en: 'All', hi: 'सभी', gu: 'બધા', activeClass: 'bg-indigo-600 text-white border-indigo-700' },
@@ -72,8 +73,9 @@ const ACTIVITIES = [
   { id: 'silly', category: 'reading', emoji: '📝', accent: 'bg-orange-500', cardTint: 'bg-orange-50/95 border-orange-200 hover:border-orange-400 hover:bg-orange-100/80', en: 'Sentence Studio', hi: 'वाक्य स्टूडियो', gu: 'વાક્ય સ્ટુડિયો', subEn: 'Unscramble sentences & 4-part stories', component: SillySentences },
 
   // Science & Discovery
-  { id: 'seasons', category: 'discovery', emoji: '🌦️', accent: 'bg-sky-500', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Seasons & Calendar', hi: 'मौसम और कैलेंडर', gu: 'ઋતુઓ અને કેલેન્ડર', subEn: 'New · Weather dressing, days of week & months', component: SeasonsCalendar },
-  { id: 'senses', category: 'discovery', emoji: '🥗', accent: 'bg-lime-600', cardTint: 'bg-lime-50/95 border-lime-300 hover:border-lime-400 hover:bg-lime-100/80', en: 'Senses & Nutrition', hi: 'पाँच इंद्रियाँ और पोषण', gu: 'પાંચ ઇન્દ્રિયો અને પોષણ', subEn: 'New · 5 senses quiz & healthy meal builder', component: FiveSenses },
+  { id: 'wildlife', category: 'discovery', emoji: '🦁', accent: 'bg-emerald-600', cardTint: 'bg-emerald-50/95 border-emerald-200 hover:border-emerald-400 hover:bg-emerald-100/80', en: 'Wildlife Detective', hi: 'वन्यजीव जासूस', gu: 'વન્યજીવ જાસૂસ', subEn: 'New · Guess animals, birds & fish by clues, sounds & partial photos', component: WildlifeDetective },
+  { id: 'seasons', category: 'discovery', emoji: '🌦️', accent: 'bg-sky-500', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Seasons & Calendar', hi: 'मौसम और कैलेंडर', gu: 'ઋતુઓ અને કેલેન્ડર', subEn: 'Weather dressing, days of week & months', component: SeasonsCalendar },
+  { id: 'senses', category: 'discovery', emoji: '🥗', accent: 'bg-lime-600', cardTint: 'bg-lime-50/95 border-lime-300 hover:border-lime-400 hover:bg-lime-100/80', en: 'Senses & Nutrition', hi: 'पाँच इंद्रियाँ और पोषण', gu: 'પાંચ ઇન્દ્રિયો અને પોષણ', subEn: '5 senses quiz & healthy meal builder', component: FiveSenses },
   { id: 'animals', category: 'discovery', emoji: '🦒', accent: 'bg-amber-600', cardTint: 'bg-yellow-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Animal Science', hi: 'जीव विज्ञान', gu: 'પ્રાણી વિજ્ઞાન', subEn: 'Habitats, baby animals & fun facts', component: Animals },
   { id: 'shapes', category: 'discovery', emoji: '⬡', accent: 'bg-emerald-500', cardTint: 'bg-emerald-50/95 border-emerald-200 hover:border-emerald-400 hover:bg-emerald-100/80', en: 'Shapes & 3D', hi: 'आकार और 3D', gu: 'આકાર અને 3D', subEn: 'Polygons up to octagon & 3D solids', component: Shapes },
   { id: 'colors', category: 'discovery', emoji: '🧪', accent: 'bg-red-500', cardTint: 'bg-red-50/95 border-red-200 hover:border-red-400 hover:bg-red-100/80', en: 'Color Lab', hi: 'रंग प्रयोगशाला', gu: 'રંગ પ્રયોગશાળા', subEn: 'Mix primary colors & read color words', component: Colors },
@@ -756,6 +758,7 @@ export default function App() {
               score={score}
               streak={streak}
               stats={activityStats}
+              activities={ACTIVITIES}
               unlockedStickerCount={unlockedStickers.length}
               onSave={handleSaveProfile}
               onClose={() => setShowProfile(false)}
