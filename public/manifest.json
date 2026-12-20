@@ -1,0 +1,19 @@
+{
+  "name": "EduFun Kids Portal",
+  "short_name": "EduFun",
+  "description": "Interactive learning games for ages 5–6 with math, phonics, science, logic puzzles, and creative activities in English, Hindi, and Gujarati.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

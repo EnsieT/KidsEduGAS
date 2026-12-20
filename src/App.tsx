@@ -47,6 +47,8 @@ import ToyShop from './activities/ToyShop';
 import SeasonsCalendar from './activities/SeasonsCalendar';
 import FiveSenses from './activities/FiveSenses';
 import WildlifeDetective from './activities/WildlifeDetective';
+import BalloonPop from './activities/BalloonPop';
+import WhatsMissing from './activities/WhatsMissing';
 
 const CATEGORIES = [
   { id: 'all', en: 'All', hi: 'सभी', gu: 'બધા', activeClass: 'bg-indigo-600 text-white border-indigo-700' },
@@ -60,6 +62,7 @@ const CATEGORIES = [
 const ACTIVITIES = [
   // Math & Time
   { id: 'toyshop', category: 'math', emoji: '🪙', accent: 'bg-amber-500', cardTint: 'bg-amber-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: 'Toy Shop Math', hi: 'खिलौने की दुकान', gu: 'રમકડાની દુકાન', subEn: 'New · Pay with coins & make change in ₹ or $', component: ToyShop },
+  { id: 'balloonpop', category: 'math', emoji: '🎈', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Balloon Pop', hi: 'गुब्बारे फोड़ें', gu: 'ફુગ્ગા ફોડો', subEn: 'New · Pop matching numbers, letters & colors', component: BalloonPop },
   { id: 'clock', category: 'math', emoji: '🕒', accent: 'bg-blue-500', cardTint: 'bg-blue-50/95 border-blue-200 hover:border-blue-400 hover:bg-blue-100/80', en: 'Clock Explorer', hi: 'घड़ी सीखें', gu: 'ઘડિયાળ શીખો', subEn: 'Read & set o’clock and half-past times', component: ClockTime },
   { id: 'math', category: 'math', emoji: '➕', accent: 'bg-indigo-500', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Math Lab', hi: 'गणित लैब', gu: 'ગણિત લેબ', subEn: 'Add, subtract & missing numbers to 20', component: MathActivity },
   { id: 'counting', category: 'math', emoji: '🔟', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Numbers & Tens', hi: 'संख्या और दहाई', gu: 'સંખ્યા અને દશક', subEn: 'Ten-frames 11–20 & skip counting', component: Counting },
@@ -86,6 +89,7 @@ const ACTIVITIES = [
   { id: 'spotdiff', category: 'logic', emoji: '👀', accent: 'bg-rose-500', cardTint: 'bg-rose-50/95 border-rose-200 hover:border-rose-400 hover:bg-rose-100/80', en: 'Spot Difference', hi: 'अंतर पहचानें', gu: 'તફાવત શોધો', subEn: '10 detailed visual puzzle scenes', component: SpotTheDifference },
   { id: 'hideandseek', category: 'logic', emoji: '🔎', accent: 'bg-green-600', cardTint: 'bg-green-50/95 border-green-200 hover:border-green-400 hover:bg-green-100/80', en: 'Hide & Seek', hi: 'लुका-छिपी', gu: 'સંતાકૂકડી', subEn: 'Spot hidden targets in 6 themed grids', component: HideAndSeek },
   { id: 'memory', category: 'logic', emoji: '🃏', accent: 'bg-cyan-600', cardTint: 'bg-cyan-50/95 border-cyan-200 hover:border-cyan-400 hover:bg-cyan-100/80', en: 'Memory Match', hi: 'याददाश्त का खेल', gu: 'યાદશક્તિની રમત', subEn: 'Word+picture pairs & 16-card master', component: Memory },
+  { id: 'whatsmissing', category: 'logic', emoji: '🪄', accent: 'bg-amber-600', cardTint: 'bg-amber-50/95 border-amber-200 hover:border-amber-400 hover:bg-amber-100/80', en: "What's Missing?", hi: 'क्या गायब है?', gu: 'શું ગુમ છે?', subEn: 'New · Memorize & spot the vanished item', component: WhatsMissing },
   { id: 'jigsaw', category: 'logic', emoji: '🧩', accent: 'bg-sky-600', cardTint: 'bg-sky-50/95 border-sky-200 hover:border-sky-400 hover:bg-sky-100/80', en: 'Jigsaw Puzzle', hi: 'जिगसॉ पहेली', gu: 'જીગ્સૉ કોયડો', subEn: '3×3 standard & 4×4 challenge grids', component: Jigsaw },
   { id: 'odd', category: 'logic', emoji: '🕵️', accent: 'bg-orange-500', cardTint: 'bg-orange-50/95 border-orange-200 hover:border-orange-400 hover:bg-orange-100/80', en: 'Odd One Out', hi: 'सबसे अलग खोजें', gu: 'સૌથી અલગ શોધો', subEn: 'Category logic with why-explanations', component: OddOneOut },
   { id: 'shadows', category: 'logic', emoji: '👤', accent: 'bg-indigo-600', cardTint: 'bg-indigo-50/95 border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100/80', en: 'Shadow Detective', hi: 'परछाई जासूस', gu: 'પડછાયા જાસૂસ', subEn: 'Similar & rotated silhouette puzzles', component: ShadowMatch },
