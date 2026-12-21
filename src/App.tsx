@@ -15,7 +15,7 @@ import {
   type ActivityStat,
   type StreakData,
 } from './lib/progress';
-import { Star, X, ShoppingBag, Volume2, VolumeX, Home, Check, BarChart3, Flame } from 'lucide-react';
+import { Star, X, ShoppingBag, Volume2, VolumeX, Home, Check, BarChart3, Flame, LayoutGrid, GalleryHorizontal } from 'lucide-react';
 import { ProfileModal } from './components/ProfileModal';
 import { ParentCornerModal } from './components/ParentCornerModal';
 
@@ -159,6 +159,10 @@ export default function App() {
     return saved ? JSON.parse(saved) : [];
   });
   const [activeCategory, setActiveCategory] = useState('all');
+  const [viewMode, setViewMode] = useState<'shelves' | 'grid'>(() => {
+    const saved = localStorage.getItem('edufun_view_mode');
+    return saved === 'grid' ? 'grid' : 'shelves';
+  });
   const [boardScene, setBoardScene] = useState('park');
   const [profile, setProfile] = useState<ExplorerProfile>(loadProfile);
   const [activityStats, setActivityStats] = useState<Record<string, ActivityStat>>(loadActivityStats);
@@ -177,6 +181,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('edufun_placed', JSON.stringify(placedStickers));
   }, [placedStickers]);
+
+  useEffect(() => {
+    localStorage.setItem('edufun_view_mode', viewMode);
+  }, [viewMode]);
 
   const buySticker = (sticker: (typeof STICKERS)[0]) => {
     if (unlockedStickers.includes(sticker.id)) return;
@@ -471,58 +479,153 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* Category Filter Tabs */}
-                <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
-                  {CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      onClick={() => setActiveCategory(cat.id)}
-                      className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap shrink-0 transition-all cursor-pointer border-2 ${
-                        activeCategory === cat.id
-                          ? `${cat.activeClass} shadow-sm`
-                          : 'bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
-                      }`}
-                    >
-                      {language === 'en-IN' ? cat.en : language === 'hi-IN' ? cat.hi : cat.gu}
-                    </button>
-                  ))}
+                {/* Category Filter Tabs + Shelves/Grid Toggle */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar flex-1">
+                    {CATEGORIES.map((cat) => (
+                      <button
+                        key={cat.id}
+                        onClick={() => setActiveCategory(cat.id)}
+                        className={`px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap shrink-0 transition-all cursor-pointer border-2 ${
+                          activeCategory === cat.id
+                            ? `${cat.activeClass} shadow-sm`
+                            : 'bg-white/90 text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                        }`}
+                      >
+                        {language === 'en-IN' ? cat.en : language === 'hi-IN' ? cat.hi : cat.gu}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeCategory === 'all' && (
+                    <div className="inline-flex bg-white/90 p-1 rounded-xl border-2 border-slate-200 self-end sm:self-auto shrink-0 shadow-2xs">
+                      <button
+                        onClick={() => setViewMode('shelves')}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                          viewMode === 'shelves' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                        aria-label="Shelf view"
+                      >
+                        <GalleryHorizontal size={15} />
+                        <span>{language === 'en-IN' ? 'Shelves' : language === 'hi-IN' ? 'शेल्फ़' : 'શેલ્ફ'}</span>
+                      </button>
+                      <button
+                        onClick={() => setViewMode('grid')}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                          viewMode === 'grid' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                        aria-label="Grid view"
+                      >
+                        <LayoutGrid size={15} />
+                        <span>{language === 'en-IN' ? 'Grid' : language === 'hi-IN' ? 'ग्रिड' : 'ગ્રિડ'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* Activity Cards Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {filteredActivities.map((activity) => {
-                    const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
-                    const stat = activityStats[activity.id];
-                    return (
-                      <motion.button
-                        key={activity.id}
-                        whileHover={{ y: -3 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => handleActivitySelect(activity.id, title)}
-                        className={`${activity.cardTint} rounded-2xl p-4 sm:p-5 border-2 hover:shadow-md transition-all text-left flex items-center sm:flex-col sm:items-start gap-4 cursor-pointer group`}
-                      >
-                        <div className={`w-14 h-14 ${activity.accent} rounded-2xl flex items-center justify-center text-3xl text-white shadow-sm shrink-0 group-hover:scale-105 transition-transform`}>
-                          {activity.emoji}
-                        </div>
-                        <div className="min-w-0 flex-1 w-full">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-extrabold text-lg text-slate-900 leading-snug truncate">
-                              {title}
-                            </h3>
+                {/* Activity Icon Shelves (Default on All) OR Bouncy App-Icon Grid */}
+                {activeCategory === 'all' && viewMode === 'shelves' ? (
+                  <div className="space-y-6">
+                    {CATEGORIES.filter((c) => c.id !== 'all').map((cat) => {
+                      const catItems = ACTIVITIES.filter((a) => a.category === cat.id);
+                      const catLabel = language === 'en-IN' ? cat.en : language === 'hi-IN' ? cat.hi : cat.gu;
+                      return (
+                        <section key={cat.id} className="space-y-2.5">
+                          <div className="flex items-center justify-between px-1">
+                            <button
+                              onClick={() => setActiveCategory(cat.id)}
+                              className="inline-flex items-center gap-2 cursor-pointer group"
+                            >
+                              <span className={`${cat.activeClass} px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold border-b-2 shadow-2xs group-hover:scale-105 transition-transform`}>
+                                {catLabel}
+                              </span>
+                              <span className="text-xs font-bold text-slate-500 font-mono-num">
+                                {catItems.length}
+                              </span>
+                            </button>
+                            <span className="text-xs font-semibold text-slate-400">
+                              {language === 'en-IN' ? 'Swipe →' : language === 'hi-IN' ? 'स्वाइप →' : 'સ્વાઇપ →'}
+                            </span>
+                          </div>
+
+                          <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-3 pt-2 px-1 snap-x snap-mandatory hide-scrollbar">
+                            {catItems.map((activity, idx) => {
+                              const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
+                              const stat = activityStats[activity.id];
+                              const isNew = activity.subEn.startsWith('New');
+                              return (
+                                <motion.button
+                                  key={activity.id}
+                                  whileHover={{ y: -6, scale: 1.05, rotate: idx % 2 === 0 ? -2.5 : 2.5 }}
+                                  whileTap={{ scale: 0.92, rotate: 0 }}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                                  onClick={() => handleActivitySelect(activity.id, title)}
+                                  className="snap-start shrink-0 w-[124px] sm:w-[142px] flex flex-col items-center text-center gap-2.5 cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 rounded-3xl p-2"
+                                  title={activity.subEn}
+                                >
+                                  <div className={`relative w-20 h-20 sm:w-24 sm:h-24 ${activity.accent} rounded-[26px] flex items-center justify-center text-4xl sm:text-5xl text-white shadow-lg border-b-4 border-black/15 ring-4 ring-white overflow-visible`}>
+                                    <span className="absolute inset-0 rounded-[24px] bg-gradient-to-b from-white/30 via-transparent to-black/10 pointer-events-none" />
+                                    <span className="relative drop-shadow-sm group-hover:scale-110 transition-transform">{activity.emoji}</span>
+                                    {isNew && (
+                                      <span className="absolute -top-2 -left-2 bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-md border-2 border-white tracking-wide">
+                                        NEW
+                                      </span>
+                                    )}
+                                    {stat && stat.completions > 0 && (
+                                      <span className="absolute -bottom-2 -right-2 bg-amber-400 text-slate-900 text-[11px] font-black px-2 py-0.5 rounded-full shadow-md border-2 border-white font-mono-num">
+                                        ★{stat.completions}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="font-extrabold text-xs sm:text-sm text-slate-900 leading-tight line-clamp-2 px-0.5">
+                                    {title}
+                                  </span>
+                                </motion.button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5 pt-2">
+                    {filteredActivities.map((activity, idx) => {
+                      const title = language === 'en-IN' ? activity.en : language === 'hi-IN' ? activity.hi : activity.gu;
+                      const stat = activityStats[activity.id];
+                      const isNew = activity.subEn.startsWith('New');
+                      return (
+                        <motion.button
+                          key={activity.id}
+                          whileHover={{ y: -6, scale: 1.05, rotate: idx % 2 === 0 ? -2.5 : 2.5 }}
+                          whileTap={{ scale: 0.92, rotate: 0 }}
+                          transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                          onClick={() => handleActivitySelect(activity.id, title)}
+                          className={`${activity.cardTint} rounded-3xl p-4 border-2 border-b-4 hover:shadow-lg transition-shadow flex flex-col items-center text-center gap-2.5 cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
+                          title={activity.subEn}
+                        >
+                          <div className={`relative w-20 h-20 ${activity.accent} rounded-[24px] flex items-center justify-center text-4xl text-white shadow-md border-b-4 border-black/15 ring-4 ring-white`}>
+                            <span className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white/30 via-transparent to-black/10 pointer-events-none" />
+                            <span className="relative drop-shadow-sm group-hover:scale-110 transition-transform">{activity.emoji}</span>
+                            {isNew && (
+                              <span className="absolute -top-2 -left-2 bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-md border-2 border-white tracking-wide">
+                                NEW
+                              </span>
+                            )}
                             {stat && stat.completions > 0 && (
-                              <span className="text-xs font-extrabold text-amber-700 font-mono-num shrink-0">
-                                ★ ×{stat.completions}
+                              <span className="absolute -bottom-2 -right-2 bg-amber-400 text-slate-900 text-[11px] font-black px-2 py-0.5 rounded-full shadow-md border-2 border-white font-mono-num">
+                                ★{stat.completions}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs sm:text-sm font-medium text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-                            {activity.subEn}
-                          </p>
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+                          <h3 className="font-extrabold text-sm sm:text-base text-slate-900 leading-tight line-clamp-2">
+                            {title}
+                          </h3>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                )}
               </motion.div>
             ) : showCompletion ? (
               <motion.div
