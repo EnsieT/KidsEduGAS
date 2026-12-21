@@ -2,7 +2,14 @@ import { useState, useRef, useEffect, type PointerEvent } from 'react';
 import { ActivityProps } from '../types';
 import { ActivityHeader } from '../components/ActivityHeader';
 import { playAudio, playFeedback, playSfx } from '../lib/audio';
-import { Eraser, Trash2, Download, Undo2, Redo2, Pencil, Sparkles, Rainbow, Smartphone } from 'lucide-react';
+import { Eraser, Trash2, Download, Undo2, Redo2, Pencil, Sparkles, Rainbow, Smartphone, Images, Save, X, FilePlus2, Check } from 'lucide-react';
+import {
+  listArtworks,
+  saveArtwork,
+  deleteArtwork,
+  createArtworkId,
+  type SavedArtwork,
+} from '../lib/artGallery';
 
 type PaperType = 'blank' | 'grid' | 'sky' | 'ocean' | 'space';
 type StampPack = 'fun' | 'ocean' | 'space';
@@ -24,6 +31,18 @@ const TRANSLATIONS = {
     packs: { fun: 'Fun', ocean: 'Ocean', space: 'Space' },
     savedTip: 'Saved!',
     rotateHint: 'Tip: Rotate sideways for a bigger landscape canvas!',
+    gallery: 'Gallery',
+    galleryTitle: 'My Art Gallery',
+    galleryEmpty: 'No saved drawings yet. Draw something fun and tap Save!',
+    download: 'Download',
+    edit: 'Edit',
+    remove: 'Delete',
+    confirmRemove: 'Delete?',
+    cancel: 'Cancel',
+    newArt: 'New',
+    editingBadge: 'Editing saved art',
+    saveError: 'Could not save to gallery on this browser.',
+    close: 'Close',
   },
   'hi-IN': {
     title: 'आर्ट स्टूडियो',
@@ -40,6 +59,18 @@ const TRANSLATIONS = {
     packs: { fun: 'मज़ा', ocean: 'समुद्र', space: 'अंतरिक्ष' },
     savedTip: 'सेव!',
     rotateHint: 'बड़े कैनवास के लिए फ़ोन को आड़ा (लैंडस्केप) घुमाएँ!',
+    gallery: 'गैलरी',
+    galleryTitle: 'मेरी कला गैलरी',
+    galleryEmpty: 'अभी कोई चित्र सेव नहीं है। कुछ मज़ेदार बनाएँ और सेव दबाएँ!',
+    download: 'डाउनलोड',
+    edit: 'बदलें',
+    remove: 'हटाएँ',
+    confirmRemove: 'हटाएँ?',
+    cancel: 'रद्द करें',
+    newArt: 'नया',
+    editingBadge: 'सेव किया चित्र',
+    saveError: 'इस ब्राउज़र में गैलरी सेव नहीं हो सकी।',
+    close: 'बंद करें',
   },
   'gu-IN': {
     title: 'આર્ટ સ્ટુડિયો',
@@ -56,6 +87,18 @@ const TRANSLATIONS = {
     packs: { fun: 'મજા', ocean: 'સમુદ્ર', space: 'અવકાશ' },
     savedTip: 'સાચવ્યું!',
     rotateHint: 'મોટા કેનવાસ માટે ફોનને આડો (લેન્ડસ્કેપ) ફેરવો!',
+    gallery: 'ગેલેરી',
+    galleryTitle: 'મારી ચિત્ર ગેલેરી',
+    galleryEmpty: 'હજુ સુધી કોઈ ચિત્ર સાચવ્યું નથી. કંઈક મજાનું દોરો અને સાચવો દબાવો!',
+    download: 'ડાઉનલોડ',
+    edit: 'ફેરફાર',
+    remove: 'કાઢો',
+    confirmRemove: 'કાઢવું?',
+    cancel: 'રદ કરો',
+    newArt: 'નવું',
+    editingBadge: 'સાચવેલું ચિત્ર',
+    saveError: 'આ બ્રાઉઝરમાં ગેલેરી સાચવી શકાઈ નહીં.',
+    close: 'બંધ કરો',
   },
 };
 
@@ -99,8 +142,25 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [galleryItems, setGalleryItems] = useState<SavedArtwork[]>([]);
+  const [showGallery, setShowGallery] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingCreatedAt, setEditingCreatedAt] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [awardedSession, setAwardedSession] = useState(false);
 
   const t = TRANSLATIONS[language];
+
+  useEffect(() => {
+    let active = true;
+    listArtworks().then((items) => {
+      if (active) setGalleryItems(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handlePaperChange = (nextPaper: PaperType) => {
     setPaper(nextPaper);
@@ -503,34 +563,132 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
     if (!ctx) return;
     saveSnapshot();
     ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    setHasDrawn(false);
     playSfx('step');
   };
 
-  const saveCanvas = () => {
+  const startNewDrawing = () => {
+    const canvas = drawCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    saveSnapshot();
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    setEditingId(null);
+    setEditingCreatedAt(null);
+    setHasDrawn(false);
+    setSavedBanner(false);
+    setSaveError(false);
+    playSfx('pop');
+  };
+
+  const buildCompositedDataUrl = (): string | null => {
     const bgCanvas = bgCanvasRef.current;
     const drawCanvas = drawCanvasRef.current;
-    if (!bgCanvas || !drawCanvas) return;
-
-    // Composite background + transparent drawing layer onto one PNG
+    if (!bgCanvas || !drawCanvas) return null;
     const out = document.createElement('canvas');
     out.width = CANVAS_W;
     out.height = CANVAS_H;
     const outCtx = out.getContext('2d');
-    if (!outCtx) return;
+    if (!outCtx) return null;
     outCtx.drawImage(bgCanvas, 0, 0);
     outCtx.drawImage(drawCanvas, 0, 0);
+    return out.toDataURL('image/png');
+  };
 
+  const downloadDataUrl = (dataUrl: string, filename: string) => {
     const link = document.createElement('a');
-    link.download = 'edufun-artwork.png';
-    link.href = out.toDataURL('image/png');
+    link.download = filename;
+    link.href = dataUrl;
     link.click();
-    playFeedback(true, language);
-    setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 2200);
+  };
 
-    if (hasDrawn) {
-      if (onScore) onScore(15);
-      onComplete();
+  const handleDownloadCurrent = () => {
+    const composited = buildCompositedDataUrl();
+    if (!composited) return;
+    downloadDataUrl(composited, 'edufun-artwork.png');
+    playSfx('pop');
+  };
+
+  const saveCanvas = async () => {
+    const drawCanvas = drawCanvasRef.current;
+    const previewDataUrl = buildCompositedDataUrl();
+    if (!drawCanvas || !previewDataUrl) return;
+
+    const drawingDataUrl = drawCanvas.toDataURL('image/png');
+    const now = Date.now();
+    const id = editingId ?? createArtworkId();
+    const createdAt = editingCreatedAt ?? now;
+    const paperLabel = t.paper[paper];
+
+    const record: SavedArtwork = {
+      id,
+      title: `${paperLabel} · ${new Date(createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+      paper,
+      drawingDataUrl,
+      previewDataUrl,
+      createdAt,
+      updatedAt: now,
+    };
+
+    try {
+      const updatedList = await saveArtwork(record);
+      setGalleryItems(updatedList);
+      setEditingId(id);
+      setEditingCreatedAt(createdAt);
+      setSaveError(false);
+      setSavedBanner(true);
+      playFeedback(true, language);
+      setTimeout(() => setSavedBanner(false), 2200);
+
+      if (hasDrawn && !awardedSession) {
+        setAwardedSession(true);
+        if (onScore) onScore(15);
+        onComplete();
+      }
+    } catch {
+      setSaveError(true);
+      setTimeout(() => setSaveError(false), 3000);
+    }
+  };
+
+  const handleOpenArtwork = (art: SavedArtwork) => {
+    const drawCanvas = drawCanvasRef.current;
+    if (!drawCanvas) return;
+    const ctx = drawCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      handlePaperChange(art.paper);
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+      historyRef.current = [];
+      redoRef.current = [];
+      updateUndoRedoState();
+      setEditingId(art.id);
+      setEditingCreatedAt(art.createdAt);
+      setHasDrawn(true);
+      setSavedBanner(false);
+      setShowGallery(false);
+      setConfirmDeleteId(null);
+      playSfx('pop');
+    };
+    img.src = art.drawingDataUrl;
+  };
+
+  const handleDeleteArtwork = async (id: string) => {
+    try {
+      const updated = await deleteArtwork(id);
+      setGalleryItems(updated);
+      if (editingId === id) {
+        setEditingId(null);
+        setEditingCreatedAt(null);
+      }
+      setConfirmDeleteId(null);
+      playSfx('step');
+    } catch {
+      setConfirmDeleteId(null);
     }
   };
 
@@ -549,9 +707,16 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
         <span>{t.rotateHint}</span>
       </div>
 
+      {/* Save error notice (only shown if IndexedDB is blocked) */}
+      {saveError && (
+        <div className="mb-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 text-center">
+          {t.saveError}
+        </div>
+      )}
+
       {/* Top Tool Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 landscape:mb-2">
-        <div className="inline-flex flex-wrap bg-slate-100 p-1 rounded-2xl gap-1">
+        <div className="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-2xl gap-1">
           {PAPER_TYPES.map((p) => (
             <button
               key={p}
@@ -565,7 +730,17 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {editingId && (
+            <button
+              onClick={startNewDrawing}
+              className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
+              title={t.editingBadge}
+            >
+              <FilePlus2 size={15} />
+              <span className="hidden md:inline">{t.newArt}</span>
+            </button>
+          )}
           <button
             onClick={handleUndo}
             disabled={!canUndo}
@@ -573,7 +748,6 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
             aria-label={t.undo}
           >
             <Undo2 size={16} />
-            <span className="hidden md:inline">{t.undo}</span>
           </button>
           <button
             onClick={handleRedo}
@@ -582,7 +756,6 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
             aria-label={t.redo}
           >
             <Redo2 size={16} />
-            <span className="hidden md:inline">{t.redo}</span>
           </button>
           <button
             onClick={clearCanvas}
@@ -590,13 +763,33 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
             aria-label={t.clear}
           >
             <Trash2 size={16} />
-            <span className="hidden md:inline">{t.clear}</span>
+          </button>
+          <button
+            onClick={handleDownloadCurrent}
+            className="px-2.5 py-1.5 sm:py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer"
+            aria-label={t.download}
+            title={t.download}
+          >
+            <Download size={16} />
+          </button>
+          <button
+            onClick={() => {
+              setConfirmDeleteId(null);
+              setShowGallery(true);
+            }}
+            className="px-3 py-1.5 sm:py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Images size={16} />
+            <span className="hidden sm:inline">{t.gallery}</span>
+            <span className="font-mono-num text-xs bg-amber-200/80 px-1.5 py-0.5 rounded-full">
+              {galleryItems.length}
+            </span>
           </button>
           <button
             onClick={saveCanvas}
             className="px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-transform"
           >
-            <Download size={16} />
+            {savedBanner ? <Check size={16} /> : <Save size={16} />}
             {savedBanner ? t.savedTip : t.save}
           </button>
         </div>
@@ -733,6 +926,132 @@ export default function FreeDraw({ language, onComplete, onBack, onScore }: Acti
           </div>
         </div>
       </div>
+
+      {/* My Art Gallery Modal */}
+      {showGallery && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-5"
+          onClick={() => setShowGallery(false)}
+        >
+          <div
+            className="bg-white rounded-3xl p-4 sm:p-6 max-w-3xl w-full max-h-[88dvh] overflow-y-auto border-2 border-slate-200 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <span className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <Images size={20} />
+                </span>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+                    {t.galleryTitle}
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500 font-mono-num">
+                    {galleryItems.length} saved
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowGallery(false)}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
+                aria-label={t.close}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {galleryItems.length === 0 ? (
+              <div className="py-12 text-center">
+                <div className="text-5xl mb-3">🎨</div>
+                <p className="text-sm sm:text-base font-bold text-slate-600 max-w-sm mx-auto">
+                  {t.galleryEmpty}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                {galleryItems.map((art) => {
+                  const isActive = editingId === art.id;
+                  const isConfirming = confirmDeleteId === art.id;
+                  return (
+                    <div
+                      key={art.id}
+                      className={`rounded-2xl border-2 overflow-hidden bg-slate-50 flex flex-col shadow-xs ${
+                        isActive ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-slate-200'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleOpenArtwork(art)}
+                        className="relative w-full aspect-[16/10] bg-white overflow-hidden cursor-pointer group"
+                        title={t.edit}
+                      >
+                        <img
+                          src={art.previewDataUrl}
+                          alt={art.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        {isActive && (
+                          <span className="absolute top-2 left-2 text-[10px] font-black bg-indigo-600 text-white px-2 py-0.5 rounded-full shadow-xs">
+                            {t.editingBadge}
+                          </span>
+                        )}
+                      </button>
+
+                      <div className="p-2.5 flex flex-col gap-2">
+                        <div className="text-xs font-extrabold text-slate-800 truncate">
+                          {art.title}
+                        </div>
+
+                        {isConfirming ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => handleDeleteArtwork(art.id)}
+                              className="flex-1 py-1.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {t.confirmRemove}
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="flex-1 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                            >
+                              {t.cancel}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => handleOpenArtwork(art)}
+                              className="flex-1 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              {t.edit}
+                            </button>
+                            <button
+                              onClick={() => downloadDataUrl(art.previewDataUrl, `edufun-${art.paper}-${art.id.slice(0, 6)}.png`)}
+                              className="p-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 hover:bg-sky-100 cursor-pointer"
+                              aria-label={t.download}
+                              title={t.download}
+                            >
+                              <Download size={14} />
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(art.id)}
+                              className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                              aria-label={t.remove}
+                              title={t.remove}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
