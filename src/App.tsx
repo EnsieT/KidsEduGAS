@@ -305,9 +305,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-notebook-grid text-slate-900 selection:bg-indigo-100 selection:text-indigo-900 overflow-x-hidden">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 min-h-screen flex flex-col">
+      <div className="max-w-6xl landscape:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 landscape:py-2.5 min-h-screen flex flex-col">
         {/* Top Bar */}
-        <header className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200/90">
+        <header className="flex items-center justify-between gap-4 mb-6 pb-4 landscape:mb-2.5 landscape:pb-2 border-b border-slate-200/90">
           <button
             onClick={() => {
               setCurrentActivity(null);
@@ -675,7 +675,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
-                className="flex-1 bg-white rounded-3xl p-4 sm:p-7 shadow-sm border border-slate-200 flex flex-col min-h-[540px]"
+                className="flex-1 bg-white rounded-3xl p-4 sm:p-6 landscape:p-3 landscape:sm:p-5 shadow-sm border border-slate-200 flex flex-col min-h-[320px] sm:min-h-[460px] landscape:min-h-0"
               >
                 {ActiveComponent && (
                   <ActiveComponent
