@@ -14,7 +14,7 @@ export function ActivityHeader({ title, instruction, language, onBack, progress 
   const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.current / progress.total) * 100)) : null;
 
   return (
-    <div className="mb-5 pb-4 border-b border-slate-200/80">
+    <div className="mb-5 pb-4 landscape:mb-2.5 landscape:pb-2 border-b border-slate-200/80">
       <div className="flex items-center justify-between gap-3">
         <button
           onClick={onBack}
